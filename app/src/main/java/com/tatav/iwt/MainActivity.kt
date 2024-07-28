@@ -71,13 +71,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
 
-class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener  {
+class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private lateinit var tts: TextToSpeech
     private lateinit var viewModel: WorkoutViewModel
 
@@ -89,55 +88,61 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener  {
         setContent {
             IWTTheme {
                 Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
+                    modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background
                 ) {
                     WorkoutScreen(viewModel)
                 }
             }
         }
     }
+
     private fun speak(text: String) {
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, null)
     }
-      override  fun onInit(status: Int) {
-            if (status == TextToSpeech.SUCCESS) {
-                val result = tts.setLanguage(Locale.US)
-                if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    // Handle language not supported
-                } else {
-                    // TTS is successfully initialized, now create the ViewModel
-                    val speak: (String) -> Unit = { text ->
-                        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, null)
+
+    override fun onInit(status: Int) {
+        if (status == TextToSpeech.SUCCESS) {
+            val result = tts.setLanguage(Locale.US)
+            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                // Handle language not supported
+            } else {
+                // TTS is successfully initialized, now create the ViewModel
+                val speak: (String) -> Unit = { text ->
+                    tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, null)
+                }
+                val viewModelFactory = WorkoutViewModelFactory(speak)
+                viewModel = ViewModelProvider(this, viewModelFactory)[WorkoutViewModel::class.java]
+
+                // Now set the content
+                setContent {
+                    val settings by viewModel.settings.collectAsState()
+
+                    val isDarkMode = when (settings.isDarkMode) {
+                        true -> true
+                        false -> false
+                        null -> isSystemInDarkTheme()
                     }
-                    val viewModelFactory = WorkoutViewModelFactory(speak)
-                    viewModel = ViewModelProvider(this, viewModelFactory)[WorkoutViewModel::class.java]
-
-                    // Now set the content
-                    setContent {
-                        val isDarkMode by viewModel.settings.map { it.isDarkMode }.collectAsState(initial = isSystemInDarkTheme())
-
-                        IWTTheme(darkTheme = isDarkMode) {
-                            Surface(
-                                modifier = Modifier.fillMaxSize(),
-                                color = MaterialTheme.colorScheme.background
-                            ) {
-                                WorkoutScreen(viewModel)
-                            }
+                    IWTTheme(darkTheme = isDarkMode) {
+                        Surface(
+                            modifier = Modifier.fillMaxSize(),
+                            color = MaterialTheme.colorScheme.background
+                        ) {
+                            WorkoutScreen(viewModel)
                         }
                     }
                 }
-            } else {
-                // Handle TTS initialization failure
             }
-        }
-
-        override fun onDestroy() {
-            tts.stop()
-            tts.shutdown()
-            super.onDestroy()
+        } else {
+            // Handle TTS initialization failure
         }
     }
+
+    override fun onDestroy() {
+        tts.stop()
+        tts.shutdown()
+        super.onDestroy()
+    }
+}
 
 data class WorkoutUiState(
     val workoutState: WorkoutState = WorkoutState.IDLE,
@@ -151,12 +156,12 @@ data class WorkoutUiState(
 class WorkoutViewModelFactory(private val speak: (String) -> Unit) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(WorkoutViewModel::class.java)) {
-            @Suppress("UNCHECKED_CAST")
-            return WorkoutViewModel(speak) as T
+            @Suppress("UNCHECKED_CAST") return WorkoutViewModel(speak) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }
 }
+
 class WorkoutViewModel(private val speak: (String) -> Unit = { }) : ViewModel() {
 
 
@@ -186,6 +191,7 @@ class WorkoutViewModel(private val speak: (String) -> Unit = { }) : ViewModel() 
             WorkoutUiState(timeRemaining = settings.value.workoutDuration * 60)
         }
     }
+
     private var timerJob: Job? = null
     private val motivationalQuotes = listOf(
         "Every step counts!",
@@ -196,7 +202,11 @@ class WorkoutViewModel(private val speak: (String) -> Unit = { }) : ViewModel() 
     )
 
     fun startWorkout() {
-        _uiState.update { it.copy(workoutState = WorkoutState.RUNNING, currentActivity = "Walk Slow") }
+        _uiState.update {
+            it.copy(
+                workoutState = WorkoutState.RUNNING, currentActivity = "Walk Slow"
+            )
+        }
         speak("Workout Started, Walk Slow")
         startTimer()
     }
@@ -215,8 +225,7 @@ class WorkoutViewModel(private val speak: (String) -> Unit = { }) : ViewModel() 
         timerJob?.cancel()
         timerJob = viewModelScope.launch {
             try {
-                (1.._uiState.value.timeRemaining)
-                    .asSequence()
+                (1.._uiState.value.timeRemaining).asSequence()
                     .takeWhile { _uiState.value.workoutState == WorkoutState.RUNNING }
                     .forEach { secondsPassed ->
                         delay(1000)
@@ -232,18 +241,19 @@ class WorkoutViewModel(private val speak: (String) -> Unit = { }) : ViewModel() 
         }
     }
 
-    private fun updateTimerState(secondsPassed:Int) {
+    private fun updateTimerState(secondsPassed: Int) {
         _uiState.update { state ->
             val newTimeRemaining = state.timeRemaining - 1
             val (newActivity, shouldSpeak) = getActivityUpdate(newTimeRemaining)
-            Log.e("SecondsPassed","$secondsPassed")
+            Log.e("SecondsPassed", "$secondsPassed")
             if (shouldSpeak) {
                 speak(if (newTimeRemaining > 0) newActivity else "Congratulations, Workout completed. Take a break")
             }
 
             val newSteps = state.steps + if (state.currentActivity == "Walk Fast") 2 else 1
             val newCalories = (newSteps * 0.05).roundToInt()
-            val newQuote = if (newTimeRemaining % 300 == 0) motivationalQuotes.random() else state.motivationalQuote
+            val newQuote =
+                if (newTimeRemaining % 300 == 0) motivationalQuotes.random() else state.motivationalQuote
 
             state.copy(
                 timeRemaining = newTimeRemaining,
@@ -275,101 +285,34 @@ fun WorkoutScreen(viewModel: WorkoutViewModel) {
     val settings by viewModel.settings.collectAsState()
     var showInfoDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
+    val isDarkMode = when (settings.isDarkMode) {
+        true -> true
+        false -> false
+        null -> isSystemInDarkTheme()
+    }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            CircularProgressBar(
-                percentage = 1f - (uiState.timeRemaining.toFloat() / (settings.workoutDuration * 60)),
-                number = uiState.timeRemaining
-            )
-            Spacer(modifier = Modifier.height(32.dp))
-            Text(
-                text = "Current Activity:",
-                style = MaterialTheme.typography.headlineSmall
-            )
-            Text(
-                text = uiState.currentActivity,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                InfoCard(title = "Steps", value = "${uiState.steps}")
-                InfoCard(title = "Calories", value = "${uiState.caloriesBurned}")
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-            Card(
+    IWTTheme(darkTheme = isDarkMode) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(8.dp),
-                shape = RoundedCornerShape(8.dp)
+                    .fillMaxSize()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = uiState.motivationalQuote,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(16.dp),
-                    color = MaterialTheme.colorScheme.secondary
-                )
+                WorkoutProgress(uiState, settings)
+                Spacer(modifier = Modifier.height(32.dp))
+                CurrentActivity(uiState.currentActivity)
+                Spacer(modifier = Modifier.height(16.dp))
+                WorkoutStats(uiState)
+                Spacer(modifier = Modifier.height(16.dp))
+                MotivationalQuote(uiState.motivationalQuote)
+                Spacer(modifier = Modifier.height(32.dp))
+                WorkoutControlButton(uiState.workoutState, viewModel)
             }
-            Spacer(modifier = Modifier.height(32.dp))
-            Button(
-                onClick = {
-                    when (uiState.workoutState) {
-                        WorkoutState.IDLE -> viewModel.startWorkout()
-                        WorkoutState.RUNNING -> viewModel.pauseWorkout()
-                        WorkoutState.PAUSED -> viewModel.resumeWorkout()
-                        WorkoutState.FINISHED -> viewModel.resetWorkout()
-                    }
-                },
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = when (uiState.workoutState) {
-                        WorkoutState.IDLE, WorkoutState.PAUSED -> MaterialTheme.colorScheme.primary
-                        WorkoutState.RUNNING -> MaterialTheme.colorScheme.secondary
-                        WorkoutState.FINISHED -> MaterialTheme.colorScheme.tertiary
-                    }
-                )
-            ) {
-                Text(
-                    text = when (uiState.workoutState) {
-                        WorkoutState.IDLE -> "Start"
-                        WorkoutState.RUNNING -> "Pause"
-                        WorkoutState.PAUSED -> "Resume"
-                        WorkoutState.FINISHED -> "Reset"
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(8.dp)
-                )
-            }
-        }
 
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(16.dp)
-        ) {
-            IconButton(
-                onClick = { showSettingsDialog = true },
-                modifier = Modifier.semantics { contentDescription = "Open Settings" }
-            ) {
-                Icon(Icons.Default.Settings, contentDescription = "Settings")
-            }
-            IconButton(
-                onClick = { showInfoDialog = true },
-                modifier = Modifier.semantics { contentDescription = "Open Information" }
-            ) {
-                Icon(Icons.Default.Info, contentDescription = "Information")
-            }
+            TopRightButtons(onSettingsClick = { showSettingsDialog = true },
+                onInfoClick = { showInfoDialog = true })
         }
     }
 
@@ -378,11 +321,109 @@ fun WorkoutScreen(viewModel: WorkoutViewModel) {
     }
 
     if (showSettingsDialog) {
-        SettingsDialog(
-            settings = settings,
+        SettingsDialog(settings = settings,
             onSettingsChange = viewModel::updateSettings,
-            onDismiss = { showSettingsDialog = false }
+            onDismiss = { showSettingsDialog = false })
+    }
+}
+
+@Composable
+fun WorkoutProgress(uiState: WorkoutUiState, settings: AppSettings) {
+    CircularProgressBar(
+        percentage = 1f - (uiState.timeRemaining.toFloat() / (settings.workoutDuration * 60)),
+        number = uiState.timeRemaining
+    )
+}
+
+@Composable
+fun CurrentActivity(activity: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = "Current Activity:", style = MaterialTheme.typography.headlineSmall
         )
+        Text(
+            text = activity,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
+}
+
+@Composable
+fun WorkoutStats(uiState: WorkoutUiState) {
+    Row(
+        modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly
+    ) {
+        InfoCard(title = "Steps", value = "${uiState.steps}")
+        InfoCard(title = "Calories", value = "${uiState.caloriesBurned}")
+    }
+}
+
+@Composable
+fun MotivationalQuote(quote: String) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(8.dp), shape = RoundedCornerShape(8.dp)
+    ) {
+        Text(
+            text = quote,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(16.dp),
+            color = MaterialTheme.colorScheme.secondary
+        )
+    }
+}
+
+@Composable
+fun WorkoutControlButton(workoutState: WorkoutState, viewModel: WorkoutViewModel) {
+    Button(
+        onClick = {
+            when (workoutState) {
+                WorkoutState.IDLE -> viewModel.startWorkout()
+                WorkoutState.RUNNING -> viewModel.pauseWorkout()
+                WorkoutState.PAUSED -> viewModel.resumeWorkout()
+                WorkoutState.FINISHED -> viewModel.resetWorkout()
+            }
+        }, shape = RoundedCornerShape(8.dp), colors = ButtonDefaults.buttonColors(
+            containerColor = when (workoutState) {
+                WorkoutState.IDLE, WorkoutState.PAUSED -> MaterialTheme.colorScheme.primary
+                WorkoutState.RUNNING -> MaterialTheme.colorScheme.secondary
+                WorkoutState.FINISHED -> MaterialTheme.colorScheme.tertiary
+            }
+        )
+    ) {
+        Text(
+            text = when (workoutState) {
+                WorkoutState.IDLE -> "Start"
+                WorkoutState.RUNNING -> "Pause"
+                WorkoutState.PAUSED -> "Resume"
+                WorkoutState.FINISHED -> "Reset"
+            }, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(8.dp)
+        )
+    }
+}
+
+@Composable
+fun TopRightButtons(onSettingsClick: () -> Unit, onInfoClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.align(Alignment.TopEnd),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.End
+        ) {
+            IconButton(onClick = onSettingsClick) {
+                Icon(Icons.Default.Settings, contentDescription = "Settings")
+            }
+            IconButton(onClick = onInfoClick) {
+                Icon(Icons.Default.Info, contentDescription = "Information")
+            }
+        }
     }
 }
 
@@ -429,8 +470,7 @@ fun ExpandableInfoDialog(onDismiss: () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Button(
-                    onClick = onDismiss,
-                    modifier = Modifier.align(Alignment.End)
+                    onClick = onDismiss, modifier = Modifier.align(Alignment.End)
                 ) {
                     Text("Close")
                 }
@@ -441,18 +481,14 @@ fun ExpandableInfoDialog(onDismiss: () -> Unit) {
 
 @Composable
 fun ExpandableSection(
-    title: String,
-    content: String,
-    icon: ImageVector
+    title: String, content: String, icon: ImageVector
 ) {
     var isExpanded by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .clickable { isExpanded = !isExpanded }
-    ) {
+    Column(modifier = Modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(8.dp))
+        .clickable { isExpanded = !isExpanded }) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -484,18 +520,24 @@ fun ExpandableSection(
 data class AppSettings(
     val workoutDuration: Int = 30,
     val useTextToSpeech: Boolean = true,
-    val isDarkMode: Boolean = false
+    val isDarkMode: Boolean? = null // null means use system default
 )
 
 @Composable
 fun SettingsDialog(
-    settings: AppSettings,
-    onSettingsChange: (AppSettings) -> Unit,
-    onDismiss: () -> Unit
+    settings: AppSettings, onSettingsChange: (AppSettings) -> Unit, onDismiss: () -> Unit
 ) {
     var workoutDuration by remember { mutableIntStateOf(settings.workoutDuration) }
     var useTextToSpeech by remember { mutableStateOf(settings.useTextToSpeech) }
-    var isDarkMode by remember { mutableStateOf(settings.isDarkMode) }
+    var themeMode by remember {
+        mutableStateOf(
+            when (settings.isDarkMode) {
+                true -> ThemeMode.DARK
+                false -> ThemeMode.LIGHT
+                null -> ThemeMode.SYSTEM
+            }
+        )
+    }
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -505,7 +547,9 @@ fun SettingsDialog(
             shape = RoundedCornerShape(16.dp),
         ) {
             Column(
-                modifier = Modifier.padding(16.dp)
+                modifier = Modifier
+                    .padding(16.dp)
+                    .verticalScroll(rememberScrollState())
             ) {
                 Text(
                     text = "Settings",
@@ -513,40 +557,31 @@ fun SettingsDialog(
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(16.dp))
-                Text("Workout Duration (minutes)")
-                Slider(
-                    value = workoutDuration.toFloat(),
-                    onValueChange = { workoutDuration = it.toInt() },
-                    valueRange = 5f..60f,
-                    steps = 11,
-                    modifier = Modifier.semantics { contentDescription = "Adjust workout duration" }
-                )
-                Text("$workoutDuration minutes")
-                Spacer(modifier = Modifier.height(16.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(
-                        checked = useTextToSpeech,
-                        onCheckedChange = { useTextToSpeech = it },
-                        modifier = Modifier.semantics { contentDescription = "Toggle text-to-speech" }
-                    )
-                    Text("Use Text-to-Speech")
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(
-                        checked = isDarkMode,
-                        onCheckedChange = { isDarkMode = it },
-                        modifier = Modifier.semantics { contentDescription = "Toggle dark mode" }
-                    )
-                    Text("Dark Mode")
-                }
+
+                WorkoutDurationSetting(
+                    duration = workoutDuration,
+                    onDurationChange = { workoutDuration = it })
+
+                TextToSpeechSetting(
+                    isEnabled = useTextToSpeech,
+                    onEnabledChange = { useTextToSpeech = it })
+
+                ThemeModeSetting(currentMode = themeMode, onModeChange = { themeMode = it })
+
                 Spacer(modifier = Modifier.height(16.dp))
                 Button(
                     onClick = {
-                        onSettingsChange(AppSettings(workoutDuration, useTextToSpeech, isDarkMode))
+                        onSettingsChange(
+                            AppSettings(
+                                workoutDuration, useTextToSpeech, when (themeMode) {
+                                    ThemeMode.DARK -> true
+                                    ThemeMode.LIGHT -> false
+                                    ThemeMode.SYSTEM -> null
+                                }
+                            )
+                        )
                         onDismiss()
-                    },
-                    modifier = Modifier.align(Alignment.End)
+                    }, modifier = Modifier.align(Alignment.End)
                 ) {
                     Text("Save")
                 }
@@ -556,28 +591,97 @@ fun SettingsDialog(
 }
 
 @Composable
+fun WorkoutDurationSetting(duration: Int, onDurationChange: (Int) -> Unit) {
+    SettingSection(title = "Workout Duration (minutes)") {
+        Slider(value = duration.toFloat(),
+            onValueChange = { onDurationChange(it.toInt()) },
+            valueRange = 5f..60f,
+            steps = 11,
+            modifier = Modifier.semantics { contentDescription = "Adjust workout duration" })
+        Text("$duration minutes")
+    }
+}
+
+@Composable
+fun TextToSpeechSetting(isEnabled: Boolean, onEnabledChange: (Boolean) -> Unit) {
+    SettingSection(title = "Text-to-Speech") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = isEnabled,
+                onCheckedChange = onEnabledChange,
+                modifier = Modifier.semantics { contentDescription = "Toggle text-to-speech" })
+            Text("Enable Text-to-Speech")
+        }
+    }
+}
+
+@Composable
+fun ThemeModeSetting(currentMode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
+    SettingSection(title = "Theme") {
+        Row(
+            modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            ThemeModeButton(mode = ThemeMode.SYSTEM,
+                currentMode = currentMode,
+                onClick = { onModeChange(ThemeMode.SYSTEM) })
+            ThemeModeButton(mode = ThemeMode.LIGHT,
+                currentMode = currentMode,
+                onClick = { onModeChange(ThemeMode.LIGHT) })
+            ThemeModeButton(mode = ThemeMode.DARK,
+                currentMode = currentMode,
+                onClick = { onModeChange(ThemeMode.DARK) })
+        }
+    }
+}
+
+@Composable
+fun SettingSection(title: String, content: @Composable () -> Unit) {
+    Column {
+        Text(text = title, style = MaterialTheme.typography.titleMedium)
+        Spacer(modifier = Modifier.height(8.dp))
+        content()
+        Spacer(modifier = Modifier.height(16.dp))
+    }
+}
+
+@Composable
+fun ThemeModeButton(mode: ThemeMode, currentMode: ThemeMode, onClick: () -> Unit) {
+    Button(
+        onClick = onClick, colors = ButtonDefaults.buttonColors(
+            containerColor = if (mode == currentMode) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.secondary
+        )
+    ) {
+        Text(mode.name.uppercase())
+    }
+}
+
+enum class ThemeMode {
+    SYSTEM, LIGHT, DARK
+}
+
+@Composable
 fun CircularProgressBar(
     percentage: Float,
     number: Int,
     fontSize: Int = 28,
     radius: Float = 150f,
     color: Color = MaterialTheme.colorScheme.primary,
-    strokeWidth: Float = 16f,  // Increased thickness
+    strokeWidth: Float = 50f,  // Increased thickness
 ) {
     var animationPlayed by remember {
         mutableStateOf(false)
     }
     val curPercentage = animateFloatAsState(
         targetValue = if (animationPlayed) percentage else 0f,
-        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec, label = ""
+        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+        label = ""
     )
     LaunchedEffect(key1 = true) {
         animationPlayed = true
     }
 
     Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier.size(radius.dp * 2f)
+        contentAlignment = Alignment.Center, modifier = Modifier.size(radius.dp * 2f)
     ) {
         Canvas(modifier = Modifier.size(radius.dp * 2f)) {
             drawArc(
@@ -596,19 +700,17 @@ fun CircularProgressBar(
         )
     }
 }
+
 @Composable
 fun InfoCard(title: String, value: String) {
     Card(
-        modifier = Modifier.padding(8.dp),
-        shape = RoundedCornerShape(8.dp)
+        modifier = Modifier.padding(8.dp), shape = RoundedCornerShape(8.dp)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium
+                text = title, style = MaterialTheme.typography.bodyMedium
             )
             Text(
                 text = value,
@@ -618,6 +720,7 @@ fun InfoCard(title: String, value: String) {
         }
     }
 }
+
 enum class WorkoutState {
     IDLE, RUNNING, PAUSED, FINISHED
 }
