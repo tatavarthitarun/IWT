@@ -1,117 +1,151 @@
 package com.tatav.iwt
 
 import android.os.Bundle
-import android.os.CountDownTimer
-import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.tooling.preview.Preview
-import com.tatav.iwt.ui.theme.IWTTheme
-import java.util.Locale
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-
-    private lateinit var textToSpeech: TextToSpeech
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        // Initialize TextToSpeech
-        textToSpeech = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                textToSpeech.language = Locale.US
-            }
-        }
-
         setContent {
-            IWTTheme {
-                Surface(color = MaterialTheme.colorScheme.background) {
-                    WorkoutScreen(textToSpeech)
+            MaterialTheme {
+                Surface(
+                    modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background
+                ) {
+                    WorkoutScreen()
                 }
             }
         }
-    }
-
-    override fun onDestroy() {
-        // Shutdown TextToSpeech to release resources
-        if (::textToSpeech.isInitialized) {
-            textToSpeech.stop()
-            textToSpeech.shutdown()
-        }
-        super.onDestroy()
     }
 }
 
-@Composable
-fun WorkoutScreen(textToSpeech: TextToSpeech) {
-    var isWorkoutRunning by remember { mutableStateOf(false) }
-    var currentTime by remember { mutableLongStateOf(0L) }
-    val timerDuration = 30 * 60 * 1000L
-    val intervalDuration = 5 * 60 * 1000L
-    var currentInterval by remember { mutableIntStateOf(0) }
 
-    val timer = remember {
-        object : CountDownTimer(timerDuration, 1000) {
-            override fun onTick(millisUntilFinished: Long) {
-                currentTime = millisUntilFinished
-                val elapsedIntervals = (timerDuration - millisUntilFinished) / intervalDuration
-                if (elapsedIntervals > currentInterval) {
-                    currentInterval = elapsedIntervals.toInt()
-                    val message =
-                        if (currentInterval % 2 == 0) "Start Slow Walk" else "Start Speed Walk"
-                    textToSpeech.speak(message, TextToSpeech.QUEUE_FLUSH, null, null)
+data class WorkoutUiState(
+    val workoutState: WorkoutState = WorkoutState.IDLE, val timeRemaining: Int = 30 * 60
+)
+
+class WorkoutViewModel : ViewModel() {
+    private val _uiState = MutableStateFlow(WorkoutUiState())
+    val uiState: StateFlow<WorkoutUiState> = _uiState.asStateFlow()
+
+    private var timerJob: Job? = null
+
+    fun startWorkout() {
+        _uiState.update { it.copy(workoutState = WorkoutState.RUNNING) }
+        startTimer()
+    }
+
+    fun pauseWorkout() {
+        _uiState.update { it.copy(workoutState = WorkoutState.PAUSED) }
+        timerJob?.cancel()
+    }
+
+    fun resumeWorkout() {
+        _uiState.update { it.copy(workoutState = WorkoutState.RUNNING) }
+        startTimer()
+    }
+
+    fun resetWorkout() {
+        timerJob?.cancel()
+        _uiState.value = WorkoutUiState()
+    }
+
+    private fun startTimer() {
+        timerJob?.cancel()
+        timerJob = viewModelScope.launch {
+            try {
+                flow {
+                    while (_uiState.value.timeRemaining > 0 && _uiState.value.workoutState == WorkoutState.RUNNING) {
+                        emit(Unit)
+                        delay(1000)
+                    }
+                }.collect {
+                    _uiState.update { state ->
+                        state.copy(timeRemaining = state.timeRemaining - 1)
+                    }
                 }
-            }
-
-            override fun onFinish() {
-                textToSpeech.speak("Workout Complete", TextToSpeech.QUEUE_FLUSH, null, null)
-                isWorkoutRunning = false
+            } catch (e: Exception) {
+                // Handle exceptions
+            } finally {
+                if (_uiState.value.timeRemaining == 0) {
+                    _uiState.update { it.copy(workoutState = WorkoutState.FINISHED) }
+                }
             }
         }
     }
+
+    override fun onCleared() {
+        super.onCleared()
+        timerJob?.cancel()
+    }
+}
+
+// Use the ViewModel in your Composable
+@Composable
+fun WorkoutScreen() {
+    val viewModel: WorkoutViewModel = viewModel()
+    val uiState by viewModel.uiState.collectAsState()
 
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(text = "Workout Timer: ${currentTime / 1000 / 60}:${(currentTime / 1000) % 60}")
+        Text(
+            text = "Time Remaining: ${uiState.timeRemaining / 60}:${
+                String.format(
+                    "%02d",
+                    uiState.timeRemaining % 60
+                )
+            }", style = MaterialTheme.typography.headlineMedium
+        )
+        Spacer(modifier = Modifier.height(16.dp))
         Button(onClick = {
-            if (isWorkoutRunning) {
-                timer.cancel()
-                isWorkoutRunning = false
-            } else {
-                timer.start()
-                textToSpeech.speak("Starting Workout, Start Speed Walk", TextToSpeech.QUEUE_FLUSH, null, null)
-                isWorkoutRunning = true
+            when (uiState.workoutState) {
+                WorkoutState.IDLE -> viewModel.startWorkout()
+                WorkoutState.RUNNING -> viewModel.pauseWorkout()
+                WorkoutState.PAUSED -> viewModel.resumeWorkout()
+                WorkoutState.FINISHED -> viewModel.resetWorkout()
             }
         }) {
-            Text(text = if (isWorkoutRunning) "Stop" else "Start")
+            Text(
+                when (uiState.workoutState) {
+                    WorkoutState.IDLE -> "Start"
+                    WorkoutState.RUNNING -> "Pause"
+                    WorkoutState.PAUSED -> "Resume"
+                    WorkoutState.FINISHED -> "Reset"
+                }
+            )
         }
     }
 }
 
-@Preview(showBackground = true)
-@Composable
-fun DefaultPreview() {
-    IWTTheme {
-        WorkoutScreen(TextToSpeech(LocalContext.current, null))
-    }
+enum class WorkoutState {
+    IDLE, RUNNING, PAUSED, FINISHED
 }
