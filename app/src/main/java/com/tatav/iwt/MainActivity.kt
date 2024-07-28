@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener  {
         viewModel = WorkoutViewModel(::speak)
 
         setContent {
-            MaterialTheme {
+            IWTTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -236,7 +236,7 @@ class WorkoutViewModel(private val speak: (String) -> Unit = { }) : ViewModel() 
         _uiState.update { state ->
             val newTimeRemaining = state.timeRemaining - 1
             val (newActivity, shouldSpeak) = getActivityUpdate(newTimeRemaining)
-                Log.e("SecondsPassed","$secondsPassed")
+            Log.e("SecondsPassed","$secondsPassed")
             if (shouldSpeak) {
                 speak(if (newTimeRemaining > 0) newActivity else "Congratulations, Workout completed. Take a break")
             }
@@ -278,7 +278,9 @@ fun WorkoutScreen(viewModel: WorkoutViewModel) {
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -307,7 +309,9 @@ fun WorkoutScreen(viewModel: WorkoutViewModel) {
             }
             Spacer(modifier = Modifier.height(16.dp))
             Card(
-                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(8.dp),
                 shape = RoundedCornerShape(8.dp)
             ) {
                 Text(
