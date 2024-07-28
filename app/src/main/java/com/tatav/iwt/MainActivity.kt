@@ -1,6 +1,7 @@
 package com.tatav.iwt
 
 import android.os.Bundle
+import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,28 +29,55 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Locale
 
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
+    private lateinit var tts: TextToSpeech
+    private lateinit var viewModel: WorkoutViewModel
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        tts = TextToSpeech(this, this)
+        viewModel = WorkoutViewModel(::speak)
+
         setContent {
             MaterialTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background
                 ) {
-                    WorkoutScreen()
+                    WorkoutScreen(viewModel)
                 }
             }
         }
     }
-}
 
+    override fun onInit(status: Int) {
+        if (status == TextToSpeech.SUCCESS) {
+            val result = tts.setLanguage(Locale.US)
+            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                // Handle language not supported
+            }
+        } else {
+            // Handle TTS initialization failure
+        }
+    }
+
+    private fun speak(text: String) {
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, null)
+    }
+
+    override fun onDestroy() {
+        tts.stop()
+        tts.shutdown()
+        super.onDestroy()
+    }
+}
 
 data class WorkoutUiState(
     val workoutState: WorkoutState = WorkoutState.IDLE, val timeRemaining: Int = 30 * 60
 )
 
-class WorkoutViewModel : ViewModel() {
+class WorkoutViewModel(private val speak: (String) -> Unit) : ViewModel() {
     private val _uiState = MutableStateFlow(WorkoutUiState())
     val uiState: StateFlow<WorkoutUiState> = _uiState.asStateFlow()
 
@@ -58,6 +85,7 @@ class WorkoutViewModel : ViewModel() {
 
     fun startWorkout() {
         _uiState.update { it.copy(workoutState = WorkoutState.RUNNING) }
+        speak("Workout Started, Walk Slow")
         startTimer()
     }
 
@@ -87,7 +115,16 @@ class WorkoutViewModel : ViewModel() {
                     }
                 }.collect {
                     _uiState.update { state ->
-                        state.copy(timeRemaining = state.timeRemaining - 1)
+                        val newTimeRemaining = state.timeRemaining - 1
+                        when (newTimeRemaining) {
+                            25 * 60 -> speak("Walk Fast")
+                            20 * 60 -> speak("Walk Slow")
+                            15 * 60 -> speak("Walk Fast")
+                            10 * 60 -> speak("Walk Slow")
+                            5 * 60 -> speak("Walk Fast")
+                            0 -> speak("Congratulations, Workout completed. Take a break")
+                        }
+                        state.copy(timeRemaining = newTimeRemaining)
                     }
                 }
             } catch (e: Exception) {
@@ -106,10 +143,8 @@ class WorkoutViewModel : ViewModel() {
     }
 }
 
-// Use the ViewModel in your Composable
 @Composable
-fun WorkoutScreen() {
-    val viewModel: WorkoutViewModel = viewModel()
+fun WorkoutScreen(viewModel: WorkoutViewModel) {
     val uiState by viewModel.uiState.collectAsState()
 
     Column(
@@ -120,8 +155,7 @@ fun WorkoutScreen() {
         Text(
             text = "Time Remaining: ${uiState.timeRemaining / 60}:${
                 String.format(
-                    "%02d",
-                    uiState.timeRemaining % 60
+                    "%02d", uiState.timeRemaining % 60
                 )
             }", style = MaterialTheme.typography.headlineMedium
         )
