@@ -9,14 +9,17 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Surface
@@ -47,6 +50,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private lateinit var tts: TextToSpeech
@@ -94,7 +98,10 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 data class WorkoutUiState(
     val workoutState: WorkoutState = WorkoutState.IDLE,
     val timeRemaining: Int = 30 * 60,
-    val currentActivity: String = "Get Ready"
+    val currentActivity: String = "Get Ready",
+    val steps: Int = 0,
+    val caloriesBurned: Int = 0,
+    val motivationalQuote: String = "Ready to start your journey!"
 )
 
 class WorkoutViewModel(private val speak: (String) -> Unit) : ViewModel() {
@@ -102,6 +109,13 @@ class WorkoutViewModel(private val speak: (String) -> Unit) : ViewModel() {
     val uiState: StateFlow<WorkoutUiState> = _uiState.asStateFlow()
 
     private var timerJob: Job? = null
+    private val motivationalQuotes = listOf(
+        "Every step counts!",
+        "You're doing great, keep it up!",
+        "Stay strong, you've got this!",
+        "Believe in yourself!",
+        "Pain is temporary, achievement is forever!"
+    )
 
     fun startWorkout() {
         _uiState.update { it.copy(workoutState = WorkoutState.RUNNING, currentActivity = "Walk Slow") }
@@ -123,6 +137,7 @@ class WorkoutViewModel(private val speak: (String) -> Unit) : ViewModel() {
         timerJob?.cancel()
         _uiState.value = WorkoutUiState()
     }
+
 
     private fun startTimer() {
         timerJob?.cancel()
@@ -148,7 +163,21 @@ class WorkoutViewModel(private val speak: (String) -> Unit) : ViewModel() {
                         if (shouldSpeak) {
                             speak(if (newTimeRemaining > 0) newActivity else "Congratulations, Workout completed. Take a break")
                         }
-                        state.copy(timeRemaining = newTimeRemaining, currentActivity = newActivity)
+
+                        // Update steps and calories
+                        val newSteps = state.steps + (if (state.currentActivity == "Walk Fast") 2 else 1)
+                        val newCalories = (newSteps * 0.05).roundToInt()
+
+                        // Update motivational quote every 5 minutes
+                        val newQuote = if (newTimeRemaining % 300 == 0) motivationalQuotes.random() else state.motivationalQuote
+
+                        state.copy(
+                            timeRemaining = newTimeRemaining,
+                            currentActivity = newActivity,
+                            steps = newSteps,
+                            caloriesBurned = newCalories,
+                            motivationalQuote = newQuote
+                        )
                     }
                 }
             } catch (e: Exception) {
@@ -191,6 +220,26 @@ fun WorkoutScreen(viewModel: WorkoutViewModel) {
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary
         )
+        Spacer(modifier = Modifier.height(16.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            InfoCard(title = "Steps", value = "${uiState.steps}")
+            InfoCard(title = "Calories", value = "${uiState.caloriesBurned}")
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth().padding(8.dp),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text(
+                text = uiState.motivationalQuote,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(16.dp),
+                color = MaterialTheme.colorScheme.secondary
+            )
+        }
         Spacer(modifier = Modifier.height(32.dp))
         Button(
             onClick = {
@@ -267,7 +316,28 @@ fun CircularProgressBar(
         )
     }
 }
-
+@Composable
+fun InfoCard(title: String, value: String) {
+    Card(
+        modifier = Modifier.padding(8.dp),
+        shape = RoundedCornerShape(8.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
 enum class WorkoutState {
     IDLE, RUNNING, PAUSED, FINISHED
 }
