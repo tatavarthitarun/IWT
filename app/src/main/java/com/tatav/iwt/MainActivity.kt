@@ -4,21 +4,38 @@ import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -43,7 +60,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         setContent {
             MaterialTheme {
                 Surface(
-                    modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
                 ) {
                     WorkoutScreen(viewModel)
                 }
@@ -74,7 +92,9 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 }
 
 data class WorkoutUiState(
-    val workoutState: WorkoutState = WorkoutState.IDLE, val timeRemaining: Int = 30 * 60
+    val workoutState: WorkoutState = WorkoutState.IDLE,
+    val timeRemaining: Int = 30 * 60,
+    val currentActivity: String = "Get Ready"
 )
 
 class WorkoutViewModel(private val speak: (String) -> Unit) : ViewModel() {
@@ -84,7 +104,7 @@ class WorkoutViewModel(private val speak: (String) -> Unit) : ViewModel() {
     private var timerJob: Job? = null
 
     fun startWorkout() {
-        _uiState.update { it.copy(workoutState = WorkoutState.RUNNING) }
+        _uiState.update { it.copy(workoutState = WorkoutState.RUNNING, currentActivity = "Walk Slow") }
         speak("Workout Started, Walk Slow")
         startTimer()
     }
@@ -116,15 +136,19 @@ class WorkoutViewModel(private val speak: (String) -> Unit) : ViewModel() {
                 }.collect {
                     _uiState.update { state ->
                         val newTimeRemaining = state.timeRemaining - 1
-                        when (newTimeRemaining) {
-                            25 * 60 -> speak("Walk Fast")
-                            20 * 60 -> speak("Walk Slow")
-                            15 * 60 -> speak("Walk Fast")
-                            10 * 60 -> speak("Walk Slow")
-                            5 * 60 -> speak("Walk Fast")
-                            0 -> speak("Congratulations, Workout completed. Take a break")
+                        val (newActivity, shouldSpeak) = when (newTimeRemaining) {
+                            25 * 60 -> "Walk Fast" to true
+                            20 * 60 -> "Walk Slow" to true
+                            15 * 60 -> "Walk Fast" to true
+                            10 * 60 -> "Walk Slow" to true
+                            5 * 60 -> "Walk Fast" to true
+                            0 -> "Completed" to true
+                            else -> state.currentActivity to false
                         }
-                        state.copy(timeRemaining = newTimeRemaining)
+                        if (shouldSpeak) {
+                            speak(if (newTimeRemaining > 0) newActivity else "Congratulations, Workout completed. Take a break")
+                        }
+                        state.copy(timeRemaining = newTimeRemaining, currentActivity = newActivity)
                     }
                 }
             } catch (e: Exception) {
@@ -148,35 +172,99 @@ fun WorkoutScreen(viewModel: WorkoutViewModel) {
     val uiState by viewModel.uiState.collectAsState()
 
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = "Time Remaining: ${uiState.timeRemaining / 60}:${
-                String.format(
-                    "%02d", uiState.timeRemaining % 60
-                )
-            }", style = MaterialTheme.typography.headlineMedium
+        CircularProgressBar(
+            percentage = 1f - (uiState.timeRemaining.toFloat() / (30 * 60)),
+            number = uiState.timeRemaining
         )
-        Spacer(modifier = Modifier.height(16.dp))
-        Button(onClick = {
-            when (uiState.workoutState) {
-                WorkoutState.IDLE -> viewModel.startWorkout()
-                WorkoutState.RUNNING -> viewModel.pauseWorkout()
-                WorkoutState.PAUSED -> viewModel.resumeWorkout()
-                WorkoutState.FINISHED -> viewModel.resetWorkout()
-            }
-        }) {
-            Text(
+        Spacer(modifier = Modifier.height(32.dp))
+        Text(
+            text = "Current Activity:",
+            style = MaterialTheme.typography.headlineSmall
+        )
+        Text(
+            text = uiState.currentActivity,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Spacer(modifier = Modifier.height(32.dp))
+        Button(
+            onClick = {
                 when (uiState.workoutState) {
+                    WorkoutState.IDLE -> viewModel.startWorkout()
+                    WorkoutState.RUNNING -> viewModel.pauseWorkout()
+                    WorkoutState.PAUSED -> viewModel.resumeWorkout()
+                    WorkoutState.FINISHED -> viewModel.resetWorkout()
+                }
+            },
+            shape = RoundedCornerShape(8.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = when (uiState.workoutState) {
+                    WorkoutState.IDLE, WorkoutState.PAUSED -> MaterialTheme.colorScheme.primary
+                    WorkoutState.RUNNING -> MaterialTheme.colorScheme.secondary
+                    WorkoutState.FINISHED -> MaterialTheme.colorScheme.tertiary
+                }
+            )
+        ) {
+            Text(
+                text = when (uiState.workoutState) {
                     WorkoutState.IDLE -> "Start"
                     WorkoutState.RUNNING -> "Pause"
                     WorkoutState.PAUSED -> "Resume"
                     WorkoutState.FINISHED -> "Reset"
-                }
+                },
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(8.dp)
             )
         }
+    }
+}
+
+@Composable
+fun CircularProgressBar(
+    percentage: Float,
+    number: Int,
+    fontSize: Int = 28,
+    radius: Float = 150f,
+    color: Color = MaterialTheme.colorScheme.primary,
+    strokeWidth: Float = 8f,
+    animDuration: Int = 1000,
+    animDelay: Int = 0
+) {
+    var animationPlayed by remember {
+        mutableStateOf(false)
+    }
+    val curPercentage = animateFloatAsState(
+        targetValue = if (animationPlayed) percentage else 0f,
+        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec
+    )
+    LaunchedEffect(key1 = true) {
+        animationPlayed = true
+    }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.size(radius.dp * 2f)
+    ) {
+        Canvas(modifier = Modifier.size(radius.dp * 2f)) {
+            drawArc(
+                color = color,
+                -90f,
+                360 * curPercentage.value,
+                useCenter = false,
+                style = Stroke(strokeWidth, cap = StrokeCap.Round)
+            )
+        }
+        Text(
+            text = (number / 60).toString() + ":" + String.format("%02d", number % 60),
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = fontSize.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
