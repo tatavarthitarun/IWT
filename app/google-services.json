@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "895320786876",
+    "project_id": "iwtbytatav",
+    "storage_bucket": "iwtbytatav.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:895320786876:android:a11be4e143d615a3bccdb9",
+        "android_client_info": {
+          "package_name": "com.tatav.iwt"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDNCake8lHpNHx0kG3NJ7oSNjuh7XgNnwI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
