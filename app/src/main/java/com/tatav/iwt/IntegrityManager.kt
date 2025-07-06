@@ -14,7 +14,7 @@ import kotlinx.coroutines.withContext
  * Advanced integrity manager that provides different levels of integrity checks
  * and maintains the integrity state of the application
  */
-class IntegrityManager(context: Context) {
+open class IntegrityManager(context: Context) {
     
     private val playIntegrityService = PlayIntegrityService(context)
     private val scope = CoroutineScope(Dispatchers.IO)

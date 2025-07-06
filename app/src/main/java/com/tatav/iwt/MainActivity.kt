@@ -1,13 +1,9 @@
 package com.tatav.iwt
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Rect
-import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -25,7 +21,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,40 +31,27 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.Vibration
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -86,7 +68,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -95,32 +76,26 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.core.content.FileProvider
 import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -129,9 +104,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.EncodeHintType
-import com.google.zxing.qrcode.QRCodeWriter
 import com.tatav.iwt.data.StreakInfo
 import com.tatav.iwt.data.UserSettings
 import com.tatav.iwt.data.WorkoutDatabaseProvider
@@ -140,6 +112,12 @@ import com.tatav.iwt.data.WorkoutHistoryViewModel
 import com.tatav.iwt.data.WorkoutHistoryViewModelFactory
 import com.tatav.iwt.data.WorkoutInterval
 import com.tatav.iwt.data.WorkoutSession
+import com.tatav.iwt.ui.components.StatItem
+import com.tatav.iwt.ui.history.WorkoutHistoryScreen
+import com.tatav.iwt.ui.info.InfoScreen
+import com.tatav.iwt.ui.main.MainScreen
+import com.tatav.iwt.ui.onboarding.OnboardingScreen
+import com.tatav.iwt.ui.settings.SettingsScreen
 import com.tatav.iwt.ui.theme.IWTTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -150,15 +128,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.File
-import java.io.FileOutputStream
-import java.text.SimpleDateFormat
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.time.temporal.WeekFields
-import java.util.Date
 import java.util.Locale
-import androidx.core.graphics.toColorInt
 
 val Context.dataStore by preferencesDataStore(name = "settings")
 private val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
@@ -289,8 +265,8 @@ class MainActivity : ComponentActivity() {
 
     private fun requestNotificationPermission() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
             } else {
                 // Permission already granted, start workout
                 viewModelRef?.startWorkout()
@@ -479,16 +455,16 @@ class WorkoutViewModel(
         historyRepository?.let { repo ->
             viewModelScope.launch(Dispatchers.IO) {
                 val sessions = repo.getAllSessions()
-                android.util.Log.d("StreakDebug", "Loading user stats from database. Found ${sessions.size} sessions")
+                Log.d("StreakDebug", "Loading user stats from database. Found ${sessions.size} sessions")
                 
                 if (sessions.isNotEmpty()) {
                     // Calculate user stats from database
-                    val latestSession = sessions.first() // Most recent session
+                    sessions.first() // Most recent session
                     val userStats = calculateUserStatsFromSessions(sessions)
-                    android.util.Log.d("StreakDebug", "Loaded user stats: dailyStreak=${userStats.dailyStreak}, lastWorkoutDate=${userStats.lastWorkoutDate}")
+                    Log.d("StreakDebug", "Loaded user stats: dailyStreak=${userStats.dailyStreak}, lastWorkoutDate=${userStats.lastWorkoutDate}")
                     _uiState.update { it.copy(userStats = userStats) }
                 } else {
-                    android.util.Log.d("StreakDebug", "No sessions found in database")
+                    Log.d("StreakDebug", "No sessions found in database")
                 }
             }
         }
@@ -502,12 +478,12 @@ class WorkoutViewModel(
         
         // Calculate actual streak by analyzing workout dates
         val workoutDates = sessions.map { session ->
-            java.time.Instant.ofEpochMilli(session.timestamp)
-                .atZone(java.time.ZoneId.systemDefault())
+            Instant.ofEpochMilli(session.timestamp)
+                .atZone(ZoneId.systemDefault())
                 .toLocalDate()
         }.distinct().sorted()
         
-        val today = java.time.LocalDate.now()
+        val today = LocalDate.now()
         val dailyStreak = calculateDailyStreak(workoutDates, today)
         val weeklyStreak = calculateWeeklyStreak(sessions, today)
         
@@ -517,7 +493,7 @@ class WorkoutViewModel(
             Achievement.values().find { it.title == achievementTitle }
         }?.toSet() ?: emptySet()
         
-        android.util.Log.d("StreakDebug", "Calculated from sessions: dailyStreak=$dailyStreak, totalWorkouts=$totalWorkouts")
+        Log.d("StreakDebug", "Calculated from sessions: dailyStreak=$dailyStreak, totalWorkouts=$totalWorkouts")
         
         return UserStats(
             dailyStreak = dailyStreak,
@@ -525,20 +501,20 @@ class WorkoutViewModel(
             totalWorkouts = totalWorkouts,
             totalMinutes = totalMinutes,
             lastWorkoutDate = if (workoutDates.isNotEmpty()) {
-                workoutDates.last().format(java.time.format.DateTimeFormatter.ISO_DATE)
+                workoutDates.last().format(DateTimeFormatter.ISO_DATE)
             } else "",
             lastWeekWithWorkout = if (sessions.isNotEmpty()) {
-                java.time.Instant.ofEpochMilli(latestSession.timestamp)
-                    .atZone(java.time.ZoneId.systemDefault())
+                Instant.ofEpochMilli(latestSession.timestamp)
+                    .atZone(ZoneId.systemDefault())
                     .toLocalDate()
-                    .get(java.time.temporal.WeekFields.of(java.util.Locale.getDefault()).weekOfWeekBasedYear())
+                    .get(WeekFields.of(Locale.getDefault()).weekOfWeekBasedYear())
                     .toString()
             } else "",
             achievements = achievements
         )
     }
     
-    private fun calculateDailyStreak(workoutDates: List<java.time.LocalDate>, today: java.time.LocalDate): Int {
+    private fun calculateDailyStreak(workoutDates: List<LocalDate>, today: LocalDate): Int {
         if (workoutDates.isEmpty()) return 0
         
         var streak = 0
@@ -559,15 +535,15 @@ class WorkoutViewModel(
         return streak
     }
     
-    private fun calculateWeeklyStreak(sessions: List<WorkoutSession>, today: java.time.LocalDate): Int {
+    private fun calculateWeeklyStreak(sessions: List<WorkoutSession>, today: LocalDate): Int {
         if (sessions.isEmpty()) return 0
         
-        val weekFields = java.time.temporal.WeekFields.of(java.util.Locale.getDefault())
+        val weekFields = WeekFields.of(Locale.getDefault())
         val currentWeek = today.get(weekFields.weekOfWeekBasedYear())
         
         val workoutWeeks = sessions.map { session ->
-            java.time.Instant.ofEpochMilli(session.timestamp)
-                .atZone(java.time.ZoneId.systemDefault())
+            Instant.ofEpochMilli(session.timestamp)
+                .atZone(ZoneId.systemDefault())
                 .toLocalDate()
                 .get(weekFields.weekOfWeekBasedYear())
         }.distinct().sorted()
@@ -637,7 +613,7 @@ class WorkoutViewModel(
                 (if (s.includeWarmUp) 3 * 60 else 0) -
                 (if (s.includeCoolDown) 3 * 60 else 0)) / interval
 
-        repeat(maxIntervals.toInt()) { index ->
+        repeat(maxIntervals) { index ->
             val phaseName = if (index % 2 == 0) "Slow" else "Fast"
             phases.add(Triple(start, start + interval, phaseName))
             start += interval
@@ -650,6 +626,9 @@ class WorkoutViewModel(
     }
 
     fun resetWorkout() {
+        // Cancel any running timer first
+        timerJob?.cancel()
+        
         // Save partial workout if it was in progress
         if (_uiState.value.workoutState == WorkoutState.RUNNING || _uiState.value.workoutState == WorkoutState.PAUSED) {
             savePartialWorkout()
@@ -712,12 +691,13 @@ class WorkoutViewModel(
         timerJob = viewModelScope.launch {
             try {
                 val currentTimeRemaining = _uiState.value.timeRemaining
-                (1..currentTimeRemaining).asSequence()
-                    .takeWhile { _uiState.value.workoutState == WorkoutState.RUNNING }
-                    .forEach { secondsPassed ->
-                        delay(1000)
-                        updateTimerState(secondsPassed)
+                repeat(currentTimeRemaining) { secondsPassed ->
+                    if (_uiState.value.workoutState != WorkoutState.RUNNING) {
+                        return@launch
                     }
+                    delay(1000)
+                    updateTimerState(secondsPassed + 1)
+                }
             } catch (e: Exception) {
                 // Handle exceptions
             } finally {
@@ -727,6 +707,7 @@ class WorkoutViewModel(
                     _uiState.update { it.copy(motivationalQuote = motivationalMessage) }
                     stopNotificationService()
                     saveWorkoutSession()
+                    updateWidget()
                 }
             }
         }
@@ -761,6 +742,11 @@ class WorkoutViewModel(
             )
         }
         updateWidget()
+        
+        // Stop the timer if time remaining reaches 0
+        if (_uiState.value.timeRemaining == 0) {
+            timerJob?.cancel()
+        }
     }
 
     private fun getActivityUpdateDynamic(timeRemaining: Int): Pair<String, Boolean> {
@@ -869,11 +855,11 @@ class WorkoutViewModel(
             LocalDate.now().get(WeekFields.of(Locale.getDefault()).weekOfWeekBasedYear()).toString()
         val currentStats = _uiState.value.userStats
 
-        var newDailyStreak = currentStats.dailyStreak
-        var newWeeklyStreak = currentStats.weeklyStreak
-        var newTotalWorkouts = currentStats.totalWorkouts + 1
-        var newTotalMinutes = currentStats.totalMinutes + settings.value.workoutDuration
-        var newAchievements = currentStats.achievements.toMutableSet()
+        var newDailyStreak: Int
+        var newWeeklyStreak: Int
+        val newTotalWorkouts = currentStats.totalWorkouts + 1
+        val newTotalMinutes = currentStats.totalMinutes + settings.value.workoutDuration
+        val newAchievements = currentStats.achievements.toMutableSet()
 
         // Update daily streak
         if (currentStats.lastWorkoutDate.isEmpty()) {
@@ -884,22 +870,22 @@ class WorkoutViewModel(
             val lastWorkoutDate = LocalDate.parse(currentStats.lastWorkoutDate)
             val todayDate = LocalDate.now()
             val daysDifference =
-                java.time.temporal.ChronoUnit.DAYS.between(lastWorkoutDate, todayDate)
+                ChronoUnit.DAYS.between(lastWorkoutDate, todayDate)
 
-            when {
-                daysDifference == 1L -> {
+            newDailyStreak = when (daysDifference) {
+                1L -> {
                     // Consecutive day
-                    newDailyStreak = currentStats.dailyStreak + 1
+                    currentStats.dailyStreak + 1
                 }
 
-                daysDifference == 0L -> {
+                0L -> {
                     // Same day, don't increment streak
-                    newDailyStreak = currentStats.dailyStreak
+                    currentStats.dailyStreak
                 }
 
                 else -> {
                     // Streak broken, reset to 1
-                    newDailyStreak = 1
+                    1
                 }
             }
         }
@@ -1069,8 +1055,8 @@ class WorkoutViewModel(
         val currentStats = _uiState.value.userStats
 
         // Debug logging
-        android.util.Log.d("StreakDebug", "Current stats: dailyStreak=${currentStats.dailyStreak}, lastWorkoutDate=${currentStats.lastWorkoutDate}")
-        android.util.Log.d("StreakDebug", "Today: $today")
+        Log.d("StreakDebug", "Current stats: dailyStreak=${currentStats.dailyStreak}, lastWorkoutDate=${currentStats.lastWorkoutDate}")
+        Log.d("StreakDebug", "Today: $today")
 
         var newDailyStreak = currentStats.dailyStreak
         var newWeeklyStreak = currentStats.weeklyStreak
@@ -1083,29 +1069,29 @@ class WorkoutViewModel(
             // First workout ever
             newDailyStreak = 1
             newAchievements.add(Achievement.FIRST_WORKOUT)
-            android.util.Log.d("StreakDebug", "First workout ever - setting streak to 1")
+            Log.d("StreakDebug", "First workout ever - setting streak to 1")
         } else {
             val lastWorkoutDate = LocalDate.parse(currentStats.lastWorkoutDate)
             val todayDate = LocalDate.now()
-            val daysDifference = java.time.temporal.ChronoUnit.DAYS.between(lastWorkoutDate, todayDate)
+            val daysDifference = ChronoUnit.DAYS.between(lastWorkoutDate, todayDate)
 
-            android.util.Log.d("StreakDebug", "Last workout date: $lastWorkoutDate, days difference: $daysDifference")
+            Log.d("StreakDebug", "Last workout date: $lastWorkoutDate, days difference: $daysDifference")
 
             when {
                 daysDifference == 1L -> {
                     // Consecutive day
                     newDailyStreak = currentStats.dailyStreak + 1
-                    android.util.Log.d("StreakDebug", "Consecutive day - incrementing streak to $newDailyStreak")
+                    Log.d("StreakDebug", "Consecutive day - incrementing streak to $newDailyStreak")
                 }
                 daysDifference == 0L -> {
                     // Same day - don't increment streak, but don't reset either
                     newDailyStreak = currentStats.dailyStreak
-                    android.util.Log.d("StreakDebug", "Same day - keeping streak at $newDailyStreak")
+                    Log.d("StreakDebug", "Same day - keeping streak at $newDailyStreak")
                 }
                 else -> {
                     // Streak broken - reset to 1
                     newDailyStreak = 1
-                    android.util.Log.d("StreakDebug", "Streak broken - resetting to 1")
+                    Log.d("StreakDebug", "Streak broken - resetting to 1")
                 }
             }
         }
@@ -1113,22 +1099,22 @@ class WorkoutViewModel(
         // Update weekly streak
         if (currentStats.lastWeekWithWorkout.isEmpty()) {
             newWeeklyStreak = 1
-            android.util.Log.d("StreakDebug", "First week - setting weekly streak to 1")
+            Log.d("StreakDebug", "First week - setting weekly streak to 1")
         } else {
             val lastWeek = currentStats.lastWeekWithWorkout.toInt()
             val currentWeekInt = currentWeek.toInt()
 
-            android.util.Log.d("StreakDebug", "Last week: $lastWeek, current week: $currentWeekInt")
+            Log.d("StreakDebug", "Last week: $lastWeek, current week: $currentWeekInt")
 
             if (currentWeekInt == lastWeek + 1) {
                 newWeeklyStreak = currentStats.weeklyStreak + 1
-                android.util.Log.d("StreakDebug", "Consecutive week - incrementing weekly streak to $newWeeklyStreak")
+                Log.d("StreakDebug", "Consecutive week - incrementing weekly streak to $newWeeklyStreak")
             } else if (currentWeekInt != lastWeek) {
                 newWeeklyStreak = 1
-                android.util.Log.d("StreakDebug", "Weekly streak broken - resetting to 1")
+                Log.d("StreakDebug", "Weekly streak broken - resetting to 1")
             } else {
                 newWeeklyStreak = currentStats.weeklyStreak
-                android.util.Log.d("StreakDebug", "Same week - keeping weekly streak at $newWeeklyStreak")
+                Log.d("StreakDebug", "Same week - keeping weekly streak at $newWeeklyStreak")
             }
         }
 
@@ -1161,7 +1147,7 @@ class WorkoutViewModel(
             achievements = newAchievements
         )
 
-        android.util.Log.d("StreakDebug", "Final stats: dailyStreak=$newDailyStreak, totalWorkouts=$newTotalWorkouts")
+        Log.d("StreakDebug", "Final stats: dailyStreak=$newDailyStreak, totalWorkouts=$newTotalWorkouts")
 
         _uiState.update { it.copy(userStats = newStats) }
     }
@@ -1179,402 +1165,10 @@ fun userStatsToStreakInfo(stats: UserStats): StreakInfo =
         achievements = stats.achievements.map { it.title }
     )
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun MainScreen(
-    viewModel: WorkoutViewModel,
-    integrityManager: IntegrityManager,
-    onRequestNotificationPermission: (() -> Unit)? = null,
-    onShowInfo: () -> Unit,
-    onShowSettings: () -> Unit,
-    onShowHistory: () -> Unit
-) {
-    val uiState by viewModel.uiState.collectAsState()
-    val settings by viewModel.settings.collectAsState()
-    val integrityState by integrityManager.integrityState.collectAsState()
-    var showIntegrityDialog by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (uiState.workoutState == WorkoutState.RUNNING && uiState.timeRemaining > 0) {
-            viewModel.resumeWorkout()
-        }
-    }
-    androidx.compose.material3.Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .background(
-                                        color = MaterialTheme.colorScheme.primary,
-                                        shape = CircleShape
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "IWT",
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 18.sp
-                                )
-                            }
-                            Text(
-                                text = "IWT - Interval Walking Training",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = onShowSettings) {
-                            Icon(
-                                imageVector = Icons.Default.Settings,
-                                contentDescription = "Settings"
-                            )
-                        }
-                        IconButton(onClick = onShowInfo) {
-                            Icon(
-                                imageVector = Icons.Default.Info,
-                                contentDescription = "Information"
-                            )
-                        }
-                        IconButton(onClick = onShowHistory) {
-                            Icon(Icons.Default.History, contentDescription = "History")
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        titleContentColor = MaterialTheme.colorScheme.onSurface,
-                        actionIconContentColor = MaterialTheme.colorScheme.onSurface
-                    )
-                )
-            },
-            bottomBar = {
-                ControlButtonsCard(
-                    workoutState = uiState.workoutState,
-                    viewModel = viewModel,
-                    integrityManager = integrityManager,
-                    onRequestNotificationPermission = onRequestNotificationPermission,
-                    modifier = Modifier.navigationBarsPadding()
-                )
-            },
-            containerColor = MaterialTheme.colorScheme.surface
-        ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .background(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.surface,
-                                MaterialTheme.colorScheme.surfaceVariant
-                            )
-                        )
-                    )
-                    .padding(innerPadding)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp)
-                        .padding(top = 12.dp, bottom = 8.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.Top),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f),
-                                            MaterialTheme.colorScheme.surface
-                                        ),
-                                        center = Offset(0.5f, 0.2f),
-                                        radius = 300f
-                                    )
-                                )
-                                .padding(20.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = "${uiState.timeRemaining / 60}:${
-                                        String.format(
-                                            "%02d",
-                                            uiState.timeRemaining % 60
-                                        )
-                                    }",
-                                    style = MaterialTheme.typography.displayLarge.copy(
-                                        fontFamily = FontFamily.Monospace
-                                    ),
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "Time Remaining",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                    }
-                    // Progress Card
-                    WorkoutProgressCard(uiState, settings)
+// MainScreen moved to ui/main/MainScreen.kt
 
-                    // Streak Card
-                    StreakCard(uiState.userStats)
-                }
-                if (showIntegrityDialog) {
-                    IntegrityDialog(
-                        integrityState = integrityState,
-                        onRefresh = { integrityManager.refreshIntegrityCheck() },
-                        onDismiss = { showIntegrityDialog = false }
-                    )
-                }
-            }
-
-        }
-
-    }
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun InfoScreen(onBack: () -> Unit) {
-    val context = LocalContext.current
-    var showFeedbackDialog by remember { mutableStateOf(false) }
-    var feedbackText by remember { mutableStateOf("") }
-    androidx.compose.material3.Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { Text("About & Info", fontWeight = FontWeight.Bold) },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                        }
-                    }
-                )
-            }
-        ) { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
-                // Scrollable content area
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .background(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
-                                    MaterialTheme.colorScheme.surface
-                                )
-                            )
-                        )
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
-                ) {
-                    // Header
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .background(
-                                    color = MaterialTheme.colorScheme.primary,
-                                    shape = CircleShape
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "IWT",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 22.sp
-                            )
-                        }
-                        Column {
-                            Text(
-                                text = "IWT - Interval Walking Training",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "v${BuildConfig.VERSION_NAME}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    // Info Cards
-                    ExpandableInfoCard(
-                        icon = Icons.Default.Info,
-                        title = "What is IWT?",
-                        content = """IWT, or Interval Walking Training, is a Japanese walking technique that involves alternating between fast and slow walking in timed intervals. It's a simple yet effective way to improve fitness, boost metabolism, and potentially reduce the risk of lifestyle-related diseases.\n\nThe Basics:\nIWT typically involves walking at a brisk pace (around 70% of peak aerobic capacity) for 3 minutes, followed by walking at a slower pace (around 40% of peak aerobic capacity) for another 3 minutes.\n\nThe Cycle:\nThis 3-minute fast, 3-minute slow pattern is repeated for a total of 30 minutes or more.\n\nBenefits:\nIWT can lead to improved physical fitness, increased muscle strength, better blood sugar control, and potentially reduced blood pressure.\n\nAccessibility:\nThis method is suitable for various fitness levels and can be adapted to individual preferences and abilities.\n\nHow to get started:\n1. Consult your doctor: Before starting any new exercise routine, especially if you have pre-existing health conditions, it's always a good idea to consult with your doctor.\n2. Find a comfortable pace: Start with a pace that allows you to comfortably maintain the 3-minute fast and slow intervals.\n3. Be consistent: Aim to incorporate IWT into your routine regularly for optimal results.\n4. Adjust as needed: As your fitness improves, you can gradually increase the intensity and duration of your fast-paced intervals."""
-                    )
-                    ExpandableInfoCard(
-                        icon = Icons.Default.Lock,
-                        title = "Privacy Policy",
-                        content = "Our app respects your privacy. We do not collect, store, or share any personal information. All data is kept locally on your device."
-                    )
-                    ExpandableInfoCard(
-                        icon = Icons.Default.Build,
-                        title = "Terms and Conditions",
-                        content = "By using this app, you agree to use it at your own risk. We are not responsible for any injuries or health issues that may occur during your workout. Always consult with a healthcare professional before starting any new exercise program."
-                    )
-                    ExpandableInfoCard(
-                        icon = Icons.Default.Vibration,
-                        title = "Haptic Feedback",
-                        content = "The app uses haptic feedback (vibrations) to guide your workout. Single vibration indicates workout start/end, while double vibration indicates activity transitions (slow to fast walking or vice versa)."
-                    )
-                    ExpandableInfoCard(
-                        icon = Icons.Default.Info,
-                        title = "Disclaimer",
-                        content = "This app provides interval walking training guidance. Always consult with a healthcare professional before starting any new exercise program. The workout timing and intervals are designed for general fitness purposes."
-                    )
-                    ExpandableInfoCard(
-                        icon = Icons.Default.Info,
-                        title = "Home Screen Widget",
-                        content = "Add the IWT Workout widget to your home screen for quick access:\n\n1. Long press on your home screen\n2. Tap 'Widgets' or 'Add Widget'\n3. Find 'IWT Workout' in the widget list\n4. Drag and drop it to your home screen\n\nThe widget shows your current workout timer, activity (Walk Slow/Fast), and provides start/pause controls. Tap the widget to open the app."
-                    )
-
-                    // Contact Email Card
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Email,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Spacer(modifier = Modifier.width(16.dp))
-                            Column {
-                                Text(
-                                    "Contact Us",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    "tatavarthitarun@gmail.com",
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Fixed feedback section at bottom
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showFeedbackDialog = true }
-                        .padding(16.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Email,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column {
-                            Text(
-                                "Send Feedback",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                "Have suggestions or issues? Let us know!",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Feedback Dialog
-            if (showFeedbackDialog) {
-                AlertDialog(
-                    onDismissRequest = { showFeedbackDialog = false },
-                    title = { Text("Send Feedback") },
-                    text = {
-                        Column {
-                            Text("We value your feedback! Please describe your suggestion, issue, or comment below.")
-                            Spacer(modifier = Modifier.height(8.dp))
-                            androidx.compose.material3.OutlinedTextField(
-                                value = feedbackText,
-                                onValueChange = { feedbackText = it },
-                                label = { Text("Your feedback") },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(120.dp),
-                                singleLine = false,
-                                maxLines = 5
-                            )
-                        }
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = {
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "message/rfc822"
-                                    putExtra(
-                                        Intent.EXTRA_EMAIL,
-                                        arrayOf("tatavarthitarun@gmail.com")
-                                    )
-                                    putExtra(Intent.EXTRA_SUBJECT, "IWT App Feedback")
-                                    putExtra(Intent.EXTRA_TEXT, feedbackText)
-                                }
-                                context.startActivity(Intent.createChooser(intent, "Send Feedback"))
-                                showFeedbackDialog = false
-                                feedbackText = ""
-                            },
-                            enabled = feedbackText.isNotBlank()
-                        ) { Text("Send") }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showFeedbackDialog = false }) { Text("Cancel") }
-                    }
-                )
-            }
-        }
-    }
+// InfoScreen moved to ui/info/InfoScreen.kt
+// InfoScreen moved to ui/info/InfoScreen.kt
 
 
 @Composable
@@ -2481,7 +2075,7 @@ fun SettingsScreen(
     var includeWarmUp by remember { mutableStateOf(settings.includeWarmUp) }
     var includeCoolDown by remember { mutableStateOf(settings.includeCoolDown) }
 
-    androidx.compose.material3.Scaffold(
+    Scaffold(
             topBar = {
                 TopAppBar(
                     title = { Text("Settings", fontWeight = FontWeight.Bold) },
@@ -2771,29 +2365,7 @@ fun StreakCard(userStats: UserStats, modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-fun StatItem(icon: String, value: String, label: String, color: Color) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = icon,
-            fontSize = 24.sp
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = color
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-    }
-}
+
 
 @Composable
 fun AchievementBadge(achievement: Achievement) {
@@ -2820,793 +2392,4 @@ fun AchievementBadge(achievement: Achievement) {
             )
         }
     }
-}
-
-@Composable
-fun OnboardingScreen(onGetStarted: () -> Unit) {
-    val pagerState = rememberPagerState(pageCount = { 2 })
-    val scope = rememberCoroutineScope()
-
-    androidx.compose.material3.Scaffold { paddingValues ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { page ->
-                    when (page) {
-                        0 -> OnboardingPageIntervalWalking()
-                        1 -> OnboardingPageAppFeatures()
-                    }
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-                // Custom page indicator
-                Row(
-                    modifier = Modifier.padding(8.dp),
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    repeat(2) { index ->
-                        Box(
-                            modifier = Modifier
-                                .padding(horizontal = 4.dp)
-                                .size(8.dp)
-                                .background(
-                                    color = if (pagerState.currentPage == index)
-                                        MaterialTheme.colorScheme.primary
-                                    else
-                                        MaterialTheme.colorScheme.onSurfaceVariant,
-                                    shape = CircleShape
-                                )
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    if (pagerState.currentPage > 0) {
-                        TextButton(onClick = {
-                            scope.launch {
-                                pagerState.animateScrollToPage(pagerState.currentPage - 1)
-                            }
-                        }) { Text("Back") }
-                    } else {
-                        Spacer(modifier = Modifier.width(64.dp))
-                    }
-                    if (pagerState.currentPage < 1) {
-                        Button(onClick = {
-                            scope.launch {
-                                pagerState.animateScrollToPage(pagerState.currentPage + 1)
-                            }
-                        }) { Text("Next") }
-                    } else {
-                        Button(onClick = onGetStarted) {
-                            Text(
-                                "Get Started",
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-@Composable
-fun OnboardingPageIntervalWalking() {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Spacer(modifier = Modifier.height(32.dp))
-        Text(
-            text = "What is IWT? (Interval Walking Training)",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = "IWT is a Japanese walking technique that alternates 3 minutes of brisk walking (about 70% effort) with 3 minutes of slow walking (about 40% effort). Repeat this cycle for 30 minutes or more.\n\nBenefits include improved fitness, muscle strength, blood sugar control, and reduced blood pressure. IWT is accessible for all fitness levels and can be adapted to your needs!\n\nHow to get started:\n1. Consult your doctor if you have health conditions.\n2. Start at a comfortable pace.\n3. Be consistent for best results.\n4. Gradually increase intensity as you improve.",
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(32.dp))
-        Text("🚶‍♂️ ➡️ 🏃 ➡️ 🚶‍♂️", fontSize = 32.sp)
-    }
-}
-
-@Composable
-fun OnboardingPageAppFeatures() {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Spacer(modifier = Modifier.height(32.dp))
-        Box(
-            modifier = Modifier
-                .size(80.dp)
-                .background(
-                    color = MaterialTheme.colorScheme.primary,
-                    shape = CircleShape
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "IWT",
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = 32.sp
-            )
-        }
-        Spacer(modifier = Modifier.height(24.dp))
-        Text(
-            text = "Welcome to IWT - Interval Walking Training!",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = "IWT (Interval Walking Training) is a simple, effective way to boost fitness and health by alternating fast and slow walking. Suitable for all levels!",
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        FeatureHighlight(
-            icon = "🔥",
-            title = "Streaks & Achievements",
-            desc = "Stay motivated with daily streaks and unlock badges as you progress!"
-        )
-        FeatureHighlight(
-            icon = "🏃",
-            title = "Easy Workouts",
-            desc = "Start, pause, and track your interval walks with a single tap."
-        )
-        FeatureHighlight(
-            icon = "📱",
-            title = "Home Screen Widget",
-            desc = "Control your workout and view progress right from your home screen."
-        )
-        FeatureHighlight(
-            icon = "⚙️",
-            title = "Personalized Settings",
-            desc = "Customize your workout duration, theme, and more."
-        )
-    }
-}
-
-@Composable
-fun FeatureHighlight(icon: String, title: String, desc: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Text(icon, fontSize = 24.sp, modifier = Modifier.padding(end = 12.dp))
-        Column {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(
-                desc,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun WorkoutHistoryScreen(viewModel: WorkoutHistoryViewModel, onBack: () -> Unit) {
-    val sessions by viewModel.sessions.collectAsState()
-    var selectedSession by remember { mutableStateOf<WorkoutSession?>(null) }
-    var showDeleteDialog by remember { mutableStateOf<WorkoutSession?>(null) }
-    
-    LaunchedEffect(Unit) { viewModel.loadHistory() }
-    
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Workout History") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
-        LazyColumn(modifier = Modifier.padding(innerPadding)) {
-            items(
-                items = sessions,
-                key = { it.id }
-            ) { session ->
-                WorkoutHistoryItem(
-                    session = session,
-                    onLongPress = { showDeleteDialog = session },
-                    onClick = { selectedSession = session }
-                )
-            }
-        }
-    }
-    
-    // Delete confirmation dialog
-    showDeleteDialog?.let { session ->
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = null },
-            title = { Text("Delete Workout") },
-            text = { Text("Are you sure you want to delete this workout? This action cannot be undone.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.deleteSession(session)
-                        showDeleteDialog = null
-                    }
-                ) {
-                    Text("Delete", color = Color.Red)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = null }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-    
-    // Workout details dialog
-    selectedSession?.let { session ->
-        WorkoutDetailsDialog(
-            session = session,
-            onDismiss = { selectedSession = null }
-        )
-    }
-}
-
-@Composable
-fun WorkoutHistoryItem(
-    session: WorkoutSession,
-    onLongPress: () -> Unit,
-    onClick: () -> Unit
-) {
-    val context = LocalContext.current
-    val isCompletedWorkout = session.notes?.contains("Workout completed") == true
-    
-    // Debug logging
-    LaunchedEffect(session) {
-        Log.d("WorkoutHistory", "Session: ${session.durationMinutes} min, completed: $isCompletedWorkout, notes: ${session.notes}")
-    }
-    
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(8.dp)
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onTap = { 
-                        Log.d("WorkoutHistory", "Card tapped")
-                        onClick() 
-                    },
-                    onLongPress = { 
-                        Log.d("WorkoutHistory", "Card long pressed")
-                        onLongPress() 
-                    }
-                )
-            }
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = SimpleDateFormat("MMM dd, yyyy 'at' HH:mm", Locale.getDefault())
-                            .format(Date(session.timestamp)),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "${session.durationMinutes} minutes • ${session.intervals.size} intervals",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                
-                if (isCompletedWorkout) {
-                    IconButton(
-                        onClick = {
-                            Log.d("WorkoutHistory", "Share button clicked")
-                            shareWorkoutToSocialMedia(context, session)
-                        }
-                    ) {
-                        Icon(
-                            Icons.Default.Share,
-                            contentDescription = "Share workout",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            }
-            
-            session.notes?.let { notes ->
-                if (notes.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = notes,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            
-            session.streakInfo?.let { streakInfo ->
-                if (streakInfo.dailyStreak > 0 || streakInfo.achievements.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.LocalFireDepartment,
-                            contentDescription = "Streak",
-                            tint = Color(0xFFFF9800),
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "${streakInfo.dailyStreak} day streak",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFFFF9800)
-                        )
-                        if (streakInfo.achievements.isNotEmpty()) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "🏆 ${streakInfo.achievements.first()}",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    }
-                }
-            }
-            
-            if (isCompletedWorkout) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Default.CheckCircle,
-                        contentDescription = "Completed",
-                        tint = Color.Green,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Full workout completed",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.Green,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun WorkoutDetailsDialog(
-    session: WorkoutSession,
-    onDismiss: () -> Unit
-) {
-    val context = LocalContext.current
-    val isCompletedWorkout = session.notes?.contains("Workout completed") == true
-    
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text("Workout Details")
-        },
-        text = {
-            Column {
-                Text(
-                    text = SimpleDateFormat("EEEE, MMMM dd, yyyy 'at' HH:mm", Locale.getDefault())
-                        .format(Date(session.timestamp)),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                DetailRow("Duration", "${session.durationMinutes} minutes")
-                DetailRow("Total Intervals", "${session.intervals.size}")
-                
-                val fastIntervals = session.intervals.count { it.type == "Fast" }
-                val slowIntervals = session.intervals.count { it.type == "Slow" }
-                DetailRow("Fast Intervals", "$fastIntervals")
-                DetailRow("Slow Intervals", "$slowIntervals")
-                
-                val totalFastTime = session.intervals.filter { it.type == "Fast" }.sumOf { it.durationSeconds }
-                val totalSlowTime = session.intervals.filter { it.type == "Slow" }.sumOf { it.durationSeconds }
-                DetailRow("Fast Walking Time", "${totalFastTime / 60} min ${totalFastTime % 60} sec")
-                DetailRow("Slow Walking Time", "${totalSlowTime / 60} min ${totalSlowTime % 60} sec")
-                
-                session.notes?.let { notes ->
-                    if (notes.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Notes:",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = notes,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
-                
-                session.streakInfo?.let { streakInfo ->
-                    if (streakInfo.dailyStreak > 0 || streakInfo.achievements.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer
-                            )
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text(
-                                    text = "Achievements",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                DetailRow("Daily Streak", "${streakInfo.dailyStreak} days")
-                                DetailRow("Weekly Streak", "${streakInfo.weeklyStreak} weeks")
-                                if (streakInfo.achievements.isNotEmpty()) {
-                                    DetailRow("Unlocked", streakInfo.achievements.joinToString(", "))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            if (isCompletedWorkout) {
-                Button(
-                    onClick = {
-                        shareWorkoutToSocialMedia(context, session)
-                        onDismiss()
-                    }
-                ) {
-                    Icon(Icons.Default.Share, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Share")
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close")
-            }
-        }
-    )
-}
-
-@Composable
-fun DetailRow(label: String, value: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 2.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium
-        )
-    }
-}
-
-fun shareWorkoutToSocialMedia(context: Context, session: WorkoutSession) {
-    try {
-        // Generate the workout completion image
-        val bitmap = generateWorkoutCompletionImage(context, session)
-        
-        // Save the bitmap to a file
-        val imageFile = File(context.cacheDir, "workout_completion_${System.currentTimeMillis()}.png")
-        val outputStream = FileOutputStream(imageFile)
-        bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)
-        outputStream.close()
-        
-        // Get the content URI for the file
-        val contentUri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            imageFile
-        )
-        
-        // Create share intent with image
-        val shareIntent = Intent().apply {
-            action = Intent.ACTION_SEND
-            putExtra(Intent.EXTRA_STREAM, contentUri)
-            putExtra(Intent.EXTRA_TEXT, "Just completed my IWT workout! 💪 #IWT #IntervalWalkingTraining #Fitness")
-            type = "image/png"
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        
-        val chooserIntent = Intent.createChooser(shareIntent, "Share your workout")
-        context.startActivity(chooserIntent)
-        
-    } catch (e: Exception) {
-        Log.e("WorkoutShare", "Error sharing workout image", e)
-        // Fallback to text sharing if image generation fails
-        shareWorkoutAsText(context, session)
-    }
-}
-
-private fun shareWorkoutAsText(context: Context, session: WorkoutSession) {
-    val dateFormat = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
-    
-    val shareText = buildString {
-        append("🏃‍♂️ Just completed my IWT workout!\n\n")
-        append("📅 Date: ${dateFormat.format(Date(session.timestamp))}\n")
-        append("⏱️ Duration: ${session.durationMinutes} minutes\n")
-        append("🔄 Intervals: ${session.intervals.size}\n")
-        
-        val fastIntervals = session.intervals.count { it.type == "Fast" }
-        val slowIntervals = session.intervals.count { it.type == "Slow" }
-        append("⚡ Fast intervals: $fastIntervals\n")
-        append("🚶 Slow intervals: $slowIntervals\n")
-        
-        session.streakInfo?.let { streakInfo ->
-            if (streakInfo.dailyStreak > 0) {
-                append("🔥 Day streak: ${streakInfo.dailyStreak} days\n")
-            }
-            if (streakInfo.achievements.isNotEmpty()) {
-                append("🏆 Achievement: ${streakInfo.achievements.first()}\n")
-            }
-        }
-        
-        append("\n#IWT #IntervalWalkingTraining #Fitness #Health")
-    }
-    
-    val sendIntent = Intent().apply {
-        action = Intent.ACTION_SEND
-        putExtra(Intent.EXTRA_TEXT, shareText)
-        type = "text/plain"
-    }
-    
-    val shareIntent = Intent.createChooser(sendIntent, "Share your workout")
-    context.startActivity(shareIntent)
-}
-
-private fun generateWorkoutCompletionImage(context: Context, session: WorkoutSession): Bitmap {
-    val size = 1080
-    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
-
-    // Multi-color gradient background
-    val gradient = android.graphics.LinearGradient(
-        0f, 0f, size.toFloat(), size.toFloat(),
-        intArrayOf(
-            android.graphics.Color.parseColor("#ffecd2"), // light yellow
-            android.graphics.Color.parseColor("#fcb69f"), // peach
-            android.graphics.Color.parseColor("#a1c4fd"), // blue
-            android.graphics.Color.parseColor("#c2e9fb")  // light blue
-        ),
-        null,
-        android.graphics.Shader.TileMode.CLAMP
-    )
-
-
-
-    val bgPaint = Paint().apply { shader = gradient }
-    canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), bgPaint)
-
-    // Confetti effect (random colored circles)
-    val confettiPaint = Paint().apply { isAntiAlias = true }
-    val confettiColors = listOf(
-        android.graphics.Color.parseColor("#FFD700"), // gold
-        android.graphics.Color.parseColor("#FF69B4"), // pink
-        android.graphics.Color.parseColor("#00CFFF"), // cyan
-        android.graphics.Color.parseColor("#FF9800"), // orange
-        android.graphics.Color.parseColor("#8BC34A")  // green
-    )
-    val rnd = java.util.Random(session.timestamp)
-    repeat(60) {
-        confettiPaint.color = confettiColors[rnd.nextInt(confettiColors.size)]
-        val x = rnd.nextInt(size)
-        val y = rnd.nextInt(size)
-        val r = 12 + rnd.nextInt(18)
-        canvas.drawCircle(x.toFloat(), y.toFloat(), r.toFloat(), confettiPaint)
-    }
-
-    // Large celebratory emoji
-    val emojiPaint = Paint().apply {
-        textSize = 160f
-        textAlign = Paint.Align.CENTER
-    }
-    canvas.drawText("🎉", size / 2f, 180f, emojiPaint)
-
-    // 'COMPLETED!' ribbon
-    val ribbonPaint = Paint().apply {
-        color = android.graphics.Color.parseColor("#FF9800")
-        isAntiAlias = true
-    }
-    val ribbonRect = Rect(180, 220, size - 180, 320)
-    canvas.drawRoundRect(
-        ribbonRect.left.toFloat(), ribbonRect.top.toFloat(),
-        ribbonRect.right.toFloat(), ribbonRect.bottom.toFloat(),
-        60f, 60f, ribbonPaint
-    )
-    val ribbonTextPaint = Paint().apply {
-        color = android.graphics.Color.WHITE
-        textSize = 60f
-        textAlign = Paint.Align.CENTER
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-    }
-    canvas.drawText("COMPLETED!", size / 2f, 290f, ribbonTextPaint)
-
-    // Clean stats section with simple white card
-    val cardRect = Rect(90, 350, size - 90, 750)
-    val shadowPaint = Paint()
-    shadowPaint.color = android.graphics.Color.parseColor("#33000000")
-    shadowPaint.setShadowLayer(24f, 0f, 12f, android.graphics.Color.parseColor("#33000000"))
-    canvas.drawRoundRect(
-        cardRect.left + 8f, cardRect.top + 16f,
-        cardRect.right + 8f, cardRect.bottom + 16f,
-        48f, 48f, shadowPaint
-    )
-    
-    val cardPaint = Paint()
-    cardPaint.color = android.graphics.Color.WHITE
-    cardPaint.isAntiAlias = true
-    canvas.drawRoundRect(
-        cardRect.left.toFloat(), cardRect.top.toFloat(),
-        cardRect.right.toFloat(), cardRect.bottom.toFloat(),
-        48f, 48f, cardPaint
-    )
-
-    // Clean stats layout
-    val statTitlePaint = Paint()
-    statTitlePaint.color = android.graphics.Color.parseColor("#333333")
-    statTitlePaint.textSize = 48f
-    statTitlePaint.textAlign = Paint.Align.CENTER
-    statTitlePaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-    
-    val statLabelPaint = Paint()
-    statLabelPaint.color = android.graphics.Color.parseColor("#666666")
-    statLabelPaint.textSize = 32f
-    statLabelPaint.textAlign = Paint.Align.CENTER
-    
-    val yStart = 440f
-    val yStep = 90f
-    
-    // Duration
-    canvas.drawText("⏱️", size / 2f - 200f, yStart, statTitlePaint)
-    canvas.drawText("${session.durationMinutes} min", size / 2f, yStart, statTitlePaint)
-    canvas.drawText("Duration", size / 2f + 200f, yStart, statLabelPaint)
-    
-    // Intervals
-    canvas.drawText("🔄", size / 2f - 200f, yStart + yStep, statTitlePaint)
-    canvas.drawText("${session.intervals.size}", size / 2f, yStart + yStep, statTitlePaint)
-    canvas.drawText("Intervals", size / 2f + 200f, yStart + yStep, statLabelPaint)
-    
-    // Fast/Slow
-    val fastIntervals = session.intervals.count { it.type == "Fast" }
-    val slowIntervals = session.intervals.count { it.type == "Slow" }
-    canvas.drawText("⚡", size / 2f - 200f, yStart + 2 * yStep, statTitlePaint)
-    canvas.drawText("$fastIntervals", size / 2f, yStart + 2 * yStep, statTitlePaint)
-    canvas.drawText("Fast", size / 2f + 200f, yStart + 2 * yStep, statLabelPaint)
-    
-    canvas.drawText("🚶", size / 2f - 200f, yStart + 3 * yStep, statTitlePaint)
-    canvas.drawText("$slowIntervals", size / 2f, yStart + 3 * yStep, statTitlePaint)
-    canvas.drawText("Slow", size / 2f + 200f, yStart + 3 * yStep, statLabelPaint)
-
-    // Clean streak section
-    session.streakInfo?.let { streakInfo ->
-        if (streakInfo.dailyStreak > 0 || streakInfo.achievements.isNotEmpty()) {
-            val streakPaint = Paint()
-            streakPaint.color = android.graphics.Color.parseColor("#FF9800")
-            streakPaint.textSize = 52f
-            streakPaint.textAlign = Paint.Align.CENTER
-            streakPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            canvas.drawText("🔥 ${streakInfo.dailyStreak} Day Streak", size / 2f, 820f, streakPaint)
-            
-            // Hashtags below streak
-            val hashtagPaint = Paint()
-            hashtagPaint.color = android.graphics.Color.parseColor("#CCCCCC")
-            hashtagPaint.textSize = 28f
-            hashtagPaint.textAlign = Paint.Align.CENTER
-            canvas.drawText("#IWT #IntervalWalkingTraining", size / 2f, 870f, hashtagPaint)
-            
-            // Achievement below hashtags
-            if (streakInfo.achievements.isNotEmpty()) {
-                val achievementPaint = Paint()
-                achievementPaint.color = android.graphics.Color.parseColor("#FFD700")
-                achievementPaint.textSize = 32f
-                achievementPaint.textAlign = Paint.Align.CENTER
-                achievementPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                canvas.drawText("🏆 ${streakInfo.achievements.first()}", size / 2f, 920f, achievementPaint)
-            }
-        }
-    }
-
-    // App logo on the top left side
-    val appLogoSize = 80
-    val appLogoX = 60f
-    val appLogoY = 40f
-    
-    // Draw app logo (using a simple circle with "IWT" text as placeholder)
-    val logoBgPaint = Paint().apply {
-        color = android.graphics.Color.parseColor("#2196F3") // Blue background
-        isAntiAlias = true
-    }
-    canvas.drawCircle(appLogoX + appLogoSize/2f, appLogoY + appLogoSize/2f, appLogoSize/2f, logoBgPaint)
-    
-    val logoTextPaint = Paint().apply {
-        color = android.graphics.Color.WHITE
-        textSize = 32f
-        textAlign = Paint.Align.CENTER
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-    }
-    canvas.drawText("IWT", appLogoX + appLogoSize/2f, appLogoY + appLogoSize/2f + 10, logoTextPaint)
-    
-    // QR Code on the top right side
-    val qrCodeSize = 120
-    val qrCodeX = size - qrCodeSize - 40
-    val qrCodeY = 20
-    val playStoreUrl = "https://play.google.com/store/apps/details?id=com.tatav.iwt&pcampaignid=web_share"
-    val qrCodeBitmap = generateQRCode(playStoreUrl, qrCodeSize)
-    
-    // Draw QR code with white background
-    val qrBgRect = Rect(qrCodeX - 10, qrCodeY - 10, qrCodeX + qrCodeSize + 10, qrCodeY + qrCodeSize + 10)
-    val qrBgPaint = Paint().apply {
-        color = android.graphics.Color.WHITE
-        isAntiAlias = true
-    }
-    canvas.drawRoundRect(
-        qrBgRect.left.toFloat(), qrBgRect.top.toFloat(),
-        qrBgRect.right.toFloat(), qrBgRect.bottom.toFloat(),
-        20f, 20f, qrBgPaint
-    )
-    canvas.drawBitmap(qrCodeBitmap, qrCodeX.toFloat(), qrCodeY.toFloat(), null)
-
-    return bitmap
-}
-
-
-
-private fun generateQRCode(content: String, size: Int): Bitmap {
-    val hints = HashMap<EncodeHintType, Any>().apply {
-        put(EncodeHintType.CHARACTER_SET, "UTF-8")
-        put(EncodeHintType.MARGIN, 1)
-    }
-    
-    val bits = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, size, size, hints)
-    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    
-    for (x in 0 until size) {
-        for (y in 0 until size) {
-            bitmap.setPixel(x, y, if (bits[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
-        }
-    }
-    
-    return bitmap
 }

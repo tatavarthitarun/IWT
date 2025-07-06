@@ -10,9 +10,9 @@ object WorkoutDatabaseProvider {
     private var INSTANCE: WorkoutDatabase? = null
 
     private val MIGRATION_1_2 = object : Migration(1, 2) {
-        override fun migrate(database: SupportSQLiteDatabase) {
+        override fun migrate(db: SupportSQLiteDatabase) {
             // Create the user_settings table
-            database.execSQL("""
+            db.execSQL("""
                 CREATE TABLE IF NOT EXISTS `user_settings` (
                     `userId` TEXT NOT NULL,
                     `workoutDuration` INTEGER NOT NULL DEFAULT 30,

@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.util.Log
 
 /**
  * Manages haptic feedback for workout events
@@ -21,22 +22,27 @@ class HapticManager(context: Context) {
     }
     
     companion object {
-        private const val VIBRATION_DURATION = 200L
-        private const val PAUSE_DURATION = 100L
+        private const val TAG = "HapticManager"
+        private const val VIBRATION_DURATION = 300L
+        private const val PAUSE_DURATION = 150L
+        private const val STRONG_AMPLITUDE = VibrationEffect.DEFAULT_AMPLITUDE
     }
     
     /**
      * Vibrate once for workout start/end
      */
     fun vibrateOnce() {
+        Log.d(TAG, "Vibrating once")
         if (vibrator.hasVibrator()) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val effect = VibrationEffect.createOneShot(VIBRATION_DURATION, VibrationEffect.DEFAULT_AMPLITUDE)
+            try {
+                val effect = VibrationEffect.createOneShot(VIBRATION_DURATION, STRONG_AMPLITUDE)
                 vibrator.vibrate(effect)
-            } else {
-                @Suppress("DEPRECATION")
-                vibrator.vibrate(VIBRATION_DURATION)
+                Log.d(TAG, "Vibration started successfully")
+            } catch (e: Exception) {
+                Log.e(TAG, "Error starting vibration: ${e.message}")
             }
+        } else {
+            Log.w(TAG, "Device does not support vibration")
         }
     }
     
@@ -44,23 +50,20 @@ class HapticManager(context: Context) {
      * Vibrate twice for activity transitions (slow to fast, fast to slow)
      */
     fun vibrateTwice() {
+        Log.d(TAG, "Vibrating twice")
         if (vibrator.hasVibrator()) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
                 val timings = longArrayOf(0, VIBRATION_DURATION, VIBRATION_DURATION + PAUSE_DURATION, VIBRATION_DURATION)
-                val amplitudes = intArrayOf(0, VibrationEffect.DEFAULT_AMPLITUDE, 0, VibrationEffect.DEFAULT_AMPLITUDE)
+                val amplitudes = intArrayOf(0, STRONG_AMPLITUDE, 0, STRONG_AMPLITUDE)
                 val effect = VibrationEffect.createWaveform(timings, amplitudes, -1)
                 vibrator.vibrate(effect)
-            } else {
-                @Suppress("DEPRECATION")
-                vibrator.vibrate(longArrayOf(0, VIBRATION_DURATION, VIBRATION_DURATION + PAUSE_DURATION, VIBRATION_DURATION), -1)
+                Log.d(TAG, "Double vibration started successfully")
+            } catch (e: Exception) {
+                Log.e(TAG, "Error starting double vibration: ${e.message}")
             }
+        } else {
+            Log.w(TAG, "Device does not support vibration")
         }
     }
-    
-    /**
-     * Check if device supports vibration
-     */
-    fun hasVibrator(): Boolean {
-        return vibrator.hasVibrator()
-    }
-} 
+
+}
