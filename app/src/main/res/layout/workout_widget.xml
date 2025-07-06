@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_container"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="12dp"
+    android:background="@drawable/widget_background"
+    android:clickable="true"
+    android:focusable="true">
+
+    <!-- App Title -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="IWT Workout"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:textColor="#FFFFFF"
+        android:gravity="center"
+        android:layout_marginBottom="8dp" />
+
+    <!-- Timer Display -->
+    <TextView
+        android:id="@+id/widget_timer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="00:00"
+        android:textSize="24sp"
+        android:textStyle="bold"
+        android:textColor="#FFFFFF"
+        android:gravity="center"
+        android:layout_marginBottom="4dp"
+        android:typeface="monospace"
+        android:fontFamily="monospace"
+        android:letterSpacing="0.1"
+        android:maxLength="5"
+        android:includeFontPadding="false" />
+
+    <!-- Current Activity -->
+    <TextView
+        android:id="@+id/widget_activity"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Get Ready"
+        android:textSize="12sp"
+        android:textColor="#BBDEFB"
+        android:gravity="center"
+        android:layout_marginBottom="12dp" />
+
+    <!-- Streak Display -->
+    <TextView
+        android:id="@+id/widget_streak"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="🔥 0 days"
+        android:textSize="12sp"
+        android:textColor="#FFD600"
+        android:gravity="center"
+        android:layout_marginBottom="2dp"
+        android:visibility="visible" />
+
+    <!-- Last Workout Display -->
+    <TextView
+        android:id="@+id/widget_last_workout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Last: --"
+        android:textSize="11sp"
+        android:textColor="#B3FFFFFF"
+        android:gravity="center"
+        android:layout_marginBottom="8dp"
+        android:visibility="visible" />
+
+    <!-- Control Buttons Row -->
+    <LinearLayout
+        android:id="@+id/widget_button_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center">
+
+        <ImageButton
+            android:id="@+id/widget_button_resume"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/widget_button_background"
+            android:src="@android:drawable/ic_media_play"
+            android:contentDescription="Resume"
+            android:visibility="gone"
+            android:tint="#FFFFFF" />
+
+        <ImageButton
+            android:id="@+id/widget_button_end"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/widget_button_background"
+            android:src="@android:drawable/ic_menu_close_clear_cancel"
+            android:contentDescription="End"
+            android:visibility="gone"
+            android:tint="#FFFFFF" />
+    </LinearLayout>
+
+    <!-- Single Control Button (Start, Pause) -->
+    <ImageButton
+        android:id="@+id/widget_button"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:background="@drawable/widget_button_background"
+        android:src="@android:drawable/ic_media_play"
+        android:contentDescription="Control"
+        android:tint="#FFFFFF"
+        android:visibility="visible" />
+
+    <!-- Quick Start Button -->
+    <ImageButton
+        android:id="@+id/widget_quick_start"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:background="@drawable/widget_button_background"
+        android:src="@android:drawable/ic_media_play"
+        android:contentDescription="Quick Start"
+        android:tint="#FFD600"
+        android:visibility="visible"
+        android:layout_marginTop="6dp" />
+
+</LinearLayout> 
