@@ -6,7 +6,8 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.google.gms.google.services)
     id("org.jetbrains.kotlin.kapt")
-    }
+    alias(libs.plugins.google.firebase.crashlytics)
+}
 
 android {
     namespace = "com.tatav.iwt"
@@ -17,7 +18,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 6
-        versionName = "3.0.0"
+        versionName = "2026.03.01"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -93,6 +94,7 @@ dependencies {
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.googleid)
+    implementation(libs.firebase.crashlytics)
 
     // Testing libraries
     testImplementation(libs.junit)

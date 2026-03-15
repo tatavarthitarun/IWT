@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -34,6 +35,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -52,6 +54,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.tatav.iwt.BuildConfig
 import com.tatav.iwt.R
 import com.tatav.iwt.AppSettings
 import com.tatav.iwt.ui.components.ThemeMode
@@ -337,6 +340,29 @@ fun SettingsScreen(
                     }
                 }
             )
+
+            // Debug: Send test crash (only in debug builds)
+            if (BuildConfig.DEBUG) {
+                Spacer(modifier = Modifier.height(18.dp))
+                SettingsCard(
+                    icon = Icons.Default.BugReport,
+                    title = "Developer",
+                    content = {
+                        Button(
+                            onClick = { throw RuntimeException("Test crash from IWT Settings") },
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                        ) {
+                            Text("Send test crash")
+                        }
+                        Text(
+                            text = "Crashes appear in Firebase Crashlytics (debug builds only).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                )
+            }
         }
     }
 }

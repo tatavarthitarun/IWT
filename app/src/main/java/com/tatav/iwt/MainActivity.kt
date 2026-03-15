@@ -241,6 +241,7 @@ class MainActivity : ComponentActivity() {
                         startDestination = if (onboardingComplete == false) "onboarding" else "home"
                     ) {
                         composable("onboarding") {
+                            LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("onboarding") }
                             val context = LocalContext.current
                             val scope = rememberCoroutineScope()
                             OnboardingScreen(onGetStarted = {
@@ -253,6 +254,7 @@ class MainActivity : ComponentActivity() {
                             })
                         }
                         composable("home") {
+                            LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("home") }
                             com.tatav.iwt.ui.main.HomeScreen(
                                 viewModel = viewModel,
                                 integrityManager = integrityManager,
@@ -261,6 +263,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         composable("settings") {
+                            LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("settings") }
                             val settingsState by viewModel.settings.collectAsState()
                             SettingsScreen(
                                 settings = settingsState,
@@ -419,6 +422,18 @@ class WorkoutViewModel(
                         currentState.copy(timeRemaining = newSettings.workoutDuration * 60)
                     }
                 }
+            }
+        }
+        
+        // Sync workout context to Crashlytics so crashes include state, time left, phase, duration
+        viewModelScope.launch {
+            _uiState.collect { state ->
+                CrashlyticsHelper.setWorkoutContext(
+                    state.workoutState.name,
+                    state.timeRemaining,
+                    state.currentActivity,
+                    _settings.value.workoutDuration
+                )
             }
         }
         
@@ -651,6 +666,7 @@ class WorkoutViewModel(
     }
 
     fun resetWorkout() {
+        CrashlyticsHelper.log("Workout reset")
         // Cancel any running timer first
         timerJob?.cancel()
         
@@ -691,6 +707,7 @@ class WorkoutViewModel(
     )
 
     fun startWorkout() {
+        CrashlyticsHelper.log("Workout started")
         val firstPhase = getPhases().firstOrNull()?.third ?: "Walk Slow"
         _uiState.update {
             it.copy(
@@ -707,6 +724,7 @@ class WorkoutViewModel(
     }
 
     fun pauseWorkout() {
+        CrashlyticsHelper.log("Workout paused")
         _uiState.update { it.copy(workoutState = WorkoutState.PAUSED) }
         val s = settings.value
         if (s.voiceEnabled) speak("Work out paused")
@@ -717,6 +735,7 @@ class WorkoutViewModel(
     }
 
     fun resumeWorkout() {
+        CrashlyticsHelper.log("Workout resumed")
         _uiState.update { it.copy(workoutState = WorkoutState.RUNNING) }
         startTimer()
         updateNotificationService()
