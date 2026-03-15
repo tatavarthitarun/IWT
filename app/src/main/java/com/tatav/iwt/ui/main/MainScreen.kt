@@ -41,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -157,31 +156,21 @@ fun MainScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Top),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Timer section: primary/10, border primary/20, rounded-xl, p-8
+                    // Timer section: same card bg and border as all cards (match main_workout.html)
                     Card(
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant
                         ),
                         border = androidx.compose.foundation.BorderStroke(
                             1.dp,
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                            MaterialTheme.colorScheme.outline
                         ),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                                            Color.Transparent
-                                        ),
-                                        center = androidx.compose.ui.geometry.Offset(0.5f, 0.2f),
-                                        radius = 400f
-                                    )
-                                )
                                 .padding(32.dp),
                             contentAlignment = Alignment.Center
                         ) {

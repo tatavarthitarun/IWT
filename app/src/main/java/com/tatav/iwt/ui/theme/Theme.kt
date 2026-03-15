@@ -18,6 +18,7 @@ fun IWTTheme(
             tertiary = StitchWarning,
             background = StitchBackgroundDark,
             surface = StitchBackgroundDark,
+            surfaceVariant = StitchCardBgDark,
             outline = StitchCardBorderDark
         )
     } else {
@@ -27,6 +28,7 @@ fun IWTTheme(
             tertiary = StitchWarning,
             background = StitchBackgroundLight,
             surface = StitchBackgroundLight,
+            surfaceVariant = StitchCardBgLight,
             outline = StitchCardBorderLight
         )
     }

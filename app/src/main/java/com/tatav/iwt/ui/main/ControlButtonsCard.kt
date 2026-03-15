@@ -204,11 +204,11 @@ fun ControlButtonsCard(
                 .padding(20.dp),
             shape = RoundedCornerShape(12.dp),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
             ),
             border = androidx.compose.foundation.BorderStroke(
                 1.dp,
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                MaterialTheme.colorScheme.outline
             ),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {

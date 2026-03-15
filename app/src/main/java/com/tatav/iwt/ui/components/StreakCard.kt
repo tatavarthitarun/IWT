@@ -50,7 +50,7 @@ private fun StatItemCell(
             )
             .border(
                 1.dp,
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                MaterialTheme.colorScheme.outline,
                 RoundedCornerShape(12.dp)
             )
             .padding(12.dp),
@@ -66,25 +66,17 @@ fun StreakCard(userStats: UserStats, modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxWidth(),
         shape = IWTShapes.cardMedium,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
         ),
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+            MaterialTheme.colorScheme.outline
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    brush = androidx.compose.ui.graphics.Brush.linearGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                        )
-                    )
-                )
                 .padding(20.dp)
         ) {
             Column(

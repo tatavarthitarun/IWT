@@ -7,6 +7,9 @@ val StitchPrimary = Color(0xFF0d7ff2)
 val StitchPrimaryDark = Color(0xFF3B9EFF)
 val StitchBackgroundDark = Color(0xFF101922)
 val StitchBackgroundLight = Color(0xFFf5f7f8)
+// Card background (slate-100 / slate-900) and border (slate-200 / slate-800) — match main_workout.html
+val StitchCardBgLight = Color(0xFFf1f5f9)
+val StitchCardBgDark = Color(0xFF0f172a)
 val StitchCardBorderLight = Color(0xFFe2e8f0)
 val StitchCardBorderDark = Color(0xFF1e293b)
 
