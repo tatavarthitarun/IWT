@@ -25,6 +25,10 @@ data class UserSettings(
     val includeWarmUp: Boolean = false,
     @ColumnInfo(defaultValue = "0")
     val includeCoolDown: Boolean = false,
+    @ColumnInfo(defaultValue = "1")
+    val voiceEnabled: Boolean = true,
+    @ColumnInfo(defaultValue = "1")
+    val hapticEnabled: Boolean = true,
     @ColumnInfo(defaultValue = "0")
     val lastUpdated: Long = System.currentTimeMillis()
 )
@@ -112,7 +116,7 @@ interface UserSettingsDao {
 
 @Database(
     entities = [WorkoutSession::class, UserSettings::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(Converters::class)

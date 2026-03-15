@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.speech.tts.TextToSpeech
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -146,6 +147,8 @@ private val WORKOUT_DURATION = intPreferencesKey("workout_duration")
 private val IS_DARK_MODE = booleanPreferencesKey("is_dark_mode")
 private val INCLUDE_WARM_UP = booleanPreferencesKey("include_warm_up")
 private val INCLUDE_COOL_DOWN = booleanPreferencesKey("include_cool_down")
+private val VOICE_ENABLED = booleanPreferencesKey("voice_enabled")
+private val HAPTIC_ENABLED = booleanPreferencesKey("haptic_enabled")
 
 suspend fun isOnboardingComplete(context: Context): Boolean {
     return context.dataStore.data.first()[ONBOARDING_COMPLETE] == true
@@ -163,7 +166,9 @@ suspend fun loadSettings(context: Context): AppSettings {
         workoutDuration = prefs[WORKOUT_DURATION] ?: 30,
         isDarkMode = prefs[IS_DARK_MODE], // This can be null (system default)
         includeWarmUp = prefs[INCLUDE_WARM_UP] ?: false,
-        includeCoolDown = prefs[INCLUDE_COOL_DOWN] ?: false
+        includeCoolDown = prefs[INCLUDE_COOL_DOWN] ?: false,
+        voiceEnabled = prefs[VOICE_ENABLED] ?: true,
+        hapticEnabled = prefs[HAPTIC_ENABLED] ?: true
     )
 }
 
@@ -173,6 +178,8 @@ suspend fun saveSettings(context: Context, settings: AppSettings) {
         settings.isDarkMode?.let { prefs[IS_DARK_MODE] = it }
         prefs[INCLUDE_WARM_UP] = settings.includeWarmUp
         prefs[INCLUDE_COOL_DOWN] = settings.includeCoolDown
+        prefs[VOICE_ENABLED] = settings.voiceEnabled
+        prefs[HAPTIC_ENABLED] = settings.hapticEnabled
     }
 }
 
@@ -180,16 +187,28 @@ class MainActivity : ComponentActivity() {
     private lateinit var hapticManager: HapticManager
     private lateinit var integrityManager: IntegrityManager
     private var viewModelRef: WorkoutViewModel? = null
+    private var textToSpeech: TextToSpeech? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         hapticManager = HapticManager(this)
         integrityManager = IntegrityManager(this)
+        textToSpeech = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                Log.d("MainActivity", "TextToSpeech initialized")
+            }
+        }
 
         setContent {
             val context = LocalContext.current
-            val speak: (String) -> Unit = { /* TTS removed */ }
+            val speak: (String) -> Unit = { text ->
+                textToSpeech?.let { tts ->
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, null)
+                    }
+                }
+            }
             val navController = rememberNavController()
             val viewModel: WorkoutViewModel = viewModel(
                 factory = WorkoutViewModelFactory(speak, context)
@@ -314,6 +333,13 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         handleWidgetIntents(intent)
     }
+
+    override fun onDestroy() {
+        textToSpeech?.stop()
+        textToSpeech?.shutdown()
+        textToSpeech = null
+        super.onDestroy()
+    }
 }
 
 data class UserStats(
@@ -412,7 +438,9 @@ class WorkoutViewModel(
                             workoutDuration = dbSettings.workoutDuration,
                             isDarkMode = dbSettings.isDarkMode,
                             includeWarmUp = dbSettings.includeWarmUp,
-                            includeCoolDown = dbSettings.includeCoolDown
+                            includeCoolDown = dbSettings.includeCoolDown,
+                            voiceEnabled = dbSettings.voiceEnabled,
+                            hapticEnabled = dbSettings.hapticEnabled
                         )
                         _settings.value = appSettings
                         Log.d("Settings", "Loaded settings from database: $appSettings")
@@ -427,7 +455,9 @@ class WorkoutViewModel(
                             workoutDuration = loadedSettings.workoutDuration,
                             isDarkMode = loadedSettings.isDarkMode,
                             includeWarmUp = loadedSettings.includeWarmUp,
-                            includeCoolDown = loadedSettings.includeCoolDown
+                            includeCoolDown = loadedSettings.includeCoolDown,
+                            voiceEnabled = loadedSettings.voiceEnabled,
+                            hapticEnabled = loadedSettings.hapticEnabled
                         )
                         historyRepository?.saveSettings(userSettings)
                     }
@@ -574,7 +604,9 @@ class WorkoutViewModel(
                         workoutDuration = newSettings.workoutDuration,
                         isDarkMode = newSettings.isDarkMode,
                         includeWarmUp = newSettings.includeWarmUp,
-                        includeCoolDown = newSettings.includeCoolDown
+                        includeCoolDown = newSettings.includeCoolDown,
+                        voiceEnabled = newSettings.voiceEnabled,
+                        hapticEnabled = newSettings.hapticEnabled
                     )
                     historyRepository?.saveSettings(userSettings)
                     Log.d("Settings", "Saved settings to database: $userSettings")
@@ -655,10 +687,10 @@ class WorkoutViewModel(
                 workoutState = WorkoutState.RUNNING, currentActivity = firstPhase
             )
         }
-        speak("start")
-        // Play start sound and haptic feedback
+        val s = settings.value
+        if (s.voiceEnabled) speak("Work out started")
         audioManager?.playStartSound()
-        hapticManager?.vibrateOnce()
+        if (s.hapticEnabled) hapticManager?.vibrateForPhase(0)
         startNotificationService()
         startTimer()
         updateWidget()
@@ -666,6 +698,9 @@ class WorkoutViewModel(
 
     fun pauseWorkout() {
         _uiState.update { it.copy(workoutState = WorkoutState.PAUSED) }
+        val s = settings.value
+        if (s.voiceEnabled) speak("Work out paused")
+        if (s.hapticEnabled) hapticManager?.vibrateOnce()
         timerJob?.cancel()
         updateNotificationService()
         updateWidget()
@@ -708,19 +743,18 @@ class WorkoutViewModel(
     private fun updateTimerState(secondsPassed: Int) {
         _uiState.update { state ->
             val newTimeRemaining = state.timeRemaining - 1
-            val (newActivity, shouldVibrate) = getActivityUpdateDynamic(newTimeRemaining)
+            val (newActivity, shouldTriggerFeedback, phaseIndex) = getActivityUpdateDynamic(newTimeRemaining)
             Log.e("SecondsPassed", "$secondsPassed")
-            if (shouldVibrate) {
+            val s = settings.value
+            if (shouldTriggerFeedback) {
                 if (newTimeRemaining > 0) {
-                    speak("transition") // Activity change
-                    // Play transition sound and haptic feedback
+                    if (s.voiceEnabled) speak(phaseToAnnouncement(newActivity))
                     audioManager?.playTransitionSound()
-                    hapticManager?.vibrateTwice()
+                    if (s.hapticEnabled) hapticManager?.vibrateForPhase(phaseIndex)
                 } else {
-                    speak("end") // Workout completed
-                    // Play end sound and haptic feedback
+                    if (s.voiceEnabled) speak("Work out completed")
                     audioManager?.playStartSound()
-                    hapticManager?.vibrateOnce()
+                    if (s.hapticEnabled) hapticManager?.vibrateOnce()
                 }
             }
 
@@ -741,21 +775,34 @@ class WorkoutViewModel(
         }
     }
 
-    private fun getActivityUpdateDynamic(timeRemaining: Int): Pair<String, Boolean> {
+    /**
+     * Returns (current phase name, should trigger transition feedback, phase index when transitioning).
+     * phaseIndex is only meaningful when shouldVibrate is true and timeRemaining > 0 (entering that phase).
+     */
+    private fun getActivityUpdateDynamic(timeRemaining: Int): Triple<String, Boolean, Int> {
         val total = settings.value.workoutDuration * 60
         val elapsed = total - timeRemaining
         val phases = getPhases()
         var lastPhase = phases.firstOrNull()?.third ?: "Walk Slow"
-        for ((start, end, phase) in phases) {
+        for ((index, phaseTriple) in phases.withIndex()) {
+            val (start, end, phase) = phaseTriple
             if (elapsed in start until end) {
-                return phase to (elapsed == start)
+                return Triple(phase, elapsed == start, index)
             }
             if (elapsed >= end) {
                 lastPhase = phase
             }
         }
-        if (timeRemaining <= 0) return "Completed" to true
-        return lastPhase to false
+        if (timeRemaining <= 0) return Triple("Completed", true, -1)
+        return Triple(lastPhase, false, -1)
+    }
+
+    private fun phaseToAnnouncement(phaseName: String): String = when (phaseName) {
+        "Warm Up" -> "Start Warm Up"
+        "Slow" -> "Start Slow Walk"
+        "Fast" -> "Start Fast walk"
+        "Cool Down" -> "Start Cool Down"
+        else -> "Start $phaseName"
     }
 
     private fun startNotificationService() {
@@ -1742,7 +1789,9 @@ data class AppSettings(
     val workoutDuration: Int = 30,
     val isDarkMode: Boolean? = null, // null means use system default
     val includeWarmUp: Boolean = false,
-    val includeCoolDown: Boolean = false
+    val includeCoolDown: Boolean = false,
+    val voiceEnabled: Boolean = true,
+    val hapticEnabled: Boolean = true
 )
 
 @Composable
@@ -1808,7 +1857,9 @@ fun SettingsDialog(
                                     ThemeMode.SYSTEM -> null
                                 },
                                 includeWarmUp,
-                                includeCoolDown
+                                includeCoolDown,
+                                voiceEnabled = true,
+                                hapticEnabled = true
                             )
                         )
                         onDismiss()
@@ -2062,7 +2113,9 @@ fun SettingsScreen(
                                             ThemeMode.SYSTEM -> null
                                         },
                                         includeWarmUp,
-                                        includeCoolDown
+                                        includeCoolDown,
+                                        settings.voiceEnabled,
+                                        settings.hapticEnabled
                                     )
                                 )
                                 onBack()

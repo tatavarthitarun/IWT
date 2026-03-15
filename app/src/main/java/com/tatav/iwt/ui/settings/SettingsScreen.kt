@@ -21,6 +21,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -73,6 +75,8 @@ fun SettingsScreen(
     }
     var includeWarmUp by remember { mutableStateOf(settings.includeWarmUp) }
     var includeCoolDown by remember { mutableStateOf(settings.includeCoolDown) }
+    var voiceEnabled by remember { mutableStateOf(settings.voiceEnabled) }
+    var hapticEnabled by remember { mutableStateOf(settings.hapticEnabled) }
 
     Scaffold(
         topBar = {
@@ -95,7 +99,9 @@ fun SettingsScreen(
                                         ThemeMode.SYSTEM -> null
                                     },
                                     includeWarmUp,
-                                    includeCoolDown
+                                    includeCoolDown,
+                                    voiceEnabled,
+                                    hapticEnabled
                                 )
                             )
                             onBack()
@@ -271,6 +277,60 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
+            )
+
+            // Voice & Haptic Card
+            SettingsCard(
+                icon = Icons.AutoMirrored.Filled.VolumeUp,
+                title = "Voice & Haptic",
+                content = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Checkbox(
+                                checked = voiceEnabled,
+                                onCheckedChange = { voiceEnabled = it }
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = "Voice announcements",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = "Announce workout start, phase changes, and completion",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Checkbox(
+                                checked = hapticEnabled,
+                                onCheckedChange = { hapticEnabled = it }
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = "Haptic feedback",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = "Vibration gets stronger with each phase change",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
                 }
             )
