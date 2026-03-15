@@ -75,7 +75,11 @@ import androidx.core.graphics.set
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WorkoutHistoryScreen(viewModel: WorkoutHistoryViewModel, onBack: () -> Unit) {
+fun WorkoutHistoryScreen(
+    viewModel: WorkoutHistoryViewModel,
+    onBack: () -> Unit,
+    embeddedInTabs: Boolean = false
+) {
     val sessions by viewModel.sessions.collectAsState()
     var selectedSession by remember { mutableStateOf<WorkoutSession?>(null) }
     var showDeleteDialog by remember { mutableStateOf<WorkoutSession?>(null) }
@@ -83,15 +87,17 @@ fun WorkoutHistoryScreen(viewModel: WorkoutHistoryViewModel, onBack: () -> Unit)
     LaunchedEffect(Unit) { viewModel.loadHistory() }
     
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Workout History") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+        topBar = if (embeddedInTabs) { {} } else {
+            {
+                TopAppBar(
+                    title = { Text("Workout History") },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
                     }
-                }
-            )
+                )
+            }
         }
     ) { innerPadding ->
         LazyColumn(modifier = Modifier.padding(innerPadding)) {

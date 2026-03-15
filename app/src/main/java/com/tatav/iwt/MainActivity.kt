@@ -218,7 +218,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     NavHost(
                         navController = navController,
-                        startDestination = if (onboardingComplete == false) "onboarding" else "main"
+                        startDestination = if (onboardingComplete == false) "onboarding" else "home"
                     ) {
                         composable("onboarding") {
                             val context = LocalContext.current
@@ -226,24 +226,19 @@ class MainActivity : ComponentActivity() {
                             OnboardingScreen(onGetStarted = {
                                 scope.launch {
                                     setOnboardingComplete(context)
-                                    navController.navigate("main") {
+                                    navController.navigate("home") {
                                         popUpTo("onboarding") { inclusive = true }
                                     }
                                 }
                             })
                         }
-                        composable("main") {
-                            MainScreen(
+                        composable("home") {
+                            com.tatav.iwt.ui.main.HomeScreen(
                                 viewModel = viewModel,
                                 integrityManager = integrityManager,
                                 onRequestNotificationPermission = { requestNotificationPermission() },
-                                onShowInfo = { navController.navigate("info") },
-                                onShowSettings = { navController.navigate("settings") },
-                                onShowHistory = { navController.navigate("history") }
+                                onShowSettings = { navController.navigate("settings") }
                             )
-                        }
-                        composable("info") {
-                            InfoScreen(onBack = { navController.popBackStack() })
                         }
                         composable("settings") {
                             val settingsState by viewModel.settings.collectAsState()
@@ -252,13 +247,6 @@ class MainActivity : ComponentActivity() {
                                 onSettingsChange = viewModel::updateSettings,
                                 onBack = { navController.popBackStack() }
                             )
-                        }
-                        composable("history") {
-                            val context = LocalContext.current
-                            val db = WorkoutDatabaseProvider.getDatabase(context)
-                            val repo = WorkoutHistoryRepository(db.workoutSessionDao(), db.userSettingsDao())
-                            val historyViewModel: WorkoutHistoryViewModel = viewModel(factory = WorkoutHistoryViewModelFactory(repo))
-                            WorkoutHistoryScreen(viewModel = historyViewModel, onBack = { navController.popBackStack() })
                         }
                     }
                 }

@@ -1,6 +1,7 @@
 package com.tatav.iwt.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,10 +10,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +31,34 @@ import com.tatav.iwt.ui.theme.StitchAchievement
 import com.tatav.iwt.ui.theme.StitchSuccess
 import com.tatav.iwt.ui.theme.StitchWarning
 import com.tatav.iwt.ui.theme.IWTShapes
+import androidx.compose.ui.graphics.Color
+
+@Composable
+private fun StatItemCell(
+    icon: String,
+    value: String,
+    label: String,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .padding(4.dp)
+            .background(
+                MaterialTheme.colorScheme.surface,
+                RoundedCornerShape(12.dp)
+            )
+            .border(
+                1.dp,
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                RoundedCornerShape(12.dp)
+            )
+            .padding(12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        StatItem(icon = icon, value = value, label = label, color = color)
+    }
+}
 
 @Composable
 fun StreakCard(userStats: UserStats, modifier: Modifier = Modifier) {
@@ -56,37 +90,47 @@ fun StreakCard(userStats: UserStats, modifier: Modifier = Modifier) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = "Your Progress",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Insights,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = "Your Progress",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Daily Streak
-                    StatItem(
+                    StatItemCell(
+                        modifier = Modifier.weight(1f),
                         icon = "🔥",
                         value = userStats.dailyStreak.toString(),
                         label = "Day Streak",
                         color = if (userStats.dailyStreak >= 7) StitchWarning else MaterialTheme.colorScheme.primary
                     )
-
-                    // Weekly Streak
-                    StatItem(
+                    StatItemCell(
+                        modifier = Modifier.weight(1f),
                         icon = "📅",
                         value = userStats.weeklyStreak.toString(),
                         label = "Week Streak",
                         color = if (userStats.weeklyStreak >= 4) StitchSuccess else MaterialTheme.colorScheme.primary
                     )
-
-                    // Total workouts
-                    StatItem(
+                    StatItemCell(
+                        modifier = Modifier.weight(1f),
                         icon = "💪",
                         value = userStats.totalWorkouts.toString(),
                         label = "Workouts",

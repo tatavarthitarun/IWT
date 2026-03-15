@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -40,6 +39,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -51,7 +52,6 @@ import com.tatav.iwt.WorkoutState
 import com.tatav.iwt.WorkoutViewModel
 import com.tatav.iwt.ui.components.StreakCard
 import com.tatav.iwt.ui.components.WorkoutProgressCard
-import com.tatav.iwt.ui.theme.IWTShapes
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,7 +61,8 @@ fun MainScreen(
     onRequestNotificationPermission: (() -> Unit)? = null,
     onShowInfo: () -> Unit,
     onShowSettings: () -> Unit,
-    onShowHistory: () -> Unit
+    onShowHistory: () -> Unit,
+    hideTopBar: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val settings by viewModel.settings.collectAsState()
@@ -73,152 +74,176 @@ fun MainScreen(
         }
     }
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .background(
-                                    color = MaterialTheme.colorScheme.primary,
-                                    shape = IWTShapes.iconBadge
-                                ),
-                            contentAlignment = Alignment.Center
+        topBar = if (hideTopBar) { {} } else {
+            {
+                TopAppBar(
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .background(
+                                        color = MaterialTheme.colorScheme.primary,
+                                        shape = RoundedCornerShape(8.dp)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Bolt,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
                             Text(
                                 text = "IWT",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.ExtraBold
                             )
                         }
-                        /*Text(
-                            text = "IWT - Interval Walking Training",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )*/
-                    }
-                },
-                actions = {
-                    IconButton(onClick = onShowHistory) {
-                        Icon(
-                            imageVector = Icons.Default.History,
-                            contentDescription = "History",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    IconButton(onClick = onShowInfo) {
-                        Icon(
-                            imageVector = Icons.Default.Info,
-                            contentDescription = "Information",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    IconButton(onClick = onShowSettings) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Settings",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                    actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    actions = {
+                        IconButton(onClick = onShowHistory) {
+                            Icon(
+                                imageVector = Icons.Default.History,
+                                contentDescription = "History",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = onShowInfo) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = "Information",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = onShowSettings) {
+                            Icon(
+                                imageVector = Icons.Default.Settings,
+                                contentDescription = "Settings",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 )
-            )
+            }
         },
         containerColor = MaterialTheme.colorScheme.surface
     ) { innerPadding ->
         Box(
             modifier = Modifier
-                .background(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.surface,
-                            MaterialTheme.colorScheme.surfaceVariant
-                        )
-                    )
-                )
+                .fillMaxSize()
                 .padding(innerPadding)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 12.dp, bottom = 8.dp)
-                    .verticalScroll(rememberScrollState())
-                    .navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.Top),
-                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Timer card: Total Time Remaining, mono time, primary tint, 20dp radius
-                Card(
-                    shape = IWTShapes.cardLarge,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                    ),
-                    border = androidx.compose.foundation.BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                // Scrollable content (match HTML main: overflow-y-auto p-4 space-y-4)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp)
+                        .padding(bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Top),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                                        MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
-                                    ),
-                                    center = androidx.compose.ui.geometry.Offset(0.5f, 0.2f),
-                                    radius = 400f
-                                )
-                            )
-                            .padding(20.dp),
-                        contentAlignment = Alignment.Center
+                    // Timer section: primary/10, border primary/20, rounded-xl, p-8
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                        ),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                        ),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                            Color.Transparent
+                                        ),
+                                        center = androidx.compose.ui.geometry.Offset(0.5f, 0.2f),
+                                        radius = 400f
+                                    )
+                                )
+                                .padding(32.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = "TOTAL TIME REMAINING",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "${uiState.timeRemaining / 60}:${String.format("%02d", uiState.timeRemaining % 60)}",
-                                style = MaterialTheme.typography.displayLarge.copy(
-                                    fontFamily = FontFamily.Monospace
-                                ),
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = "Total Time Remaining",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = "${uiState.timeRemaining / 60}:${String.format("%02d", uiState.timeRemaining % 60)}",
+                                    style = MaterialTheme.typography.displayLarge.copy(
+                                        fontFamily = FontFamily.Monospace
+                                    ),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.shadow(
+                                        elevation = 12.dp,
+                                        shape = RoundedCornerShape(4.dp),
+                                        ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                                        spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+                                    )
+                                )
+                            }
                         }
                     }
+
+                    WorkoutProgressCard(uiState, settings)
+                    StreakCard(uiState.userStats)
                 }
-                // Current phase card
-                WorkoutProgressCard(uiState, settings)
 
-                // Your Progress
-                StreakCard(uiState.userStats)
-
-                // Control buttons (last card)
-                ControlButtonsCard(
-                    workoutState = uiState.workoutState,
-                    viewModel = viewModel,
-                    integrityManager = integrityManager,
-                    onRequestNotificationPermission = onRequestNotificationPermission
-                )
+                // Bottom nav: border-t, primary button (match HTML nav)
+                val topBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surface)
+                        .drawBehind {
+                            drawLine(
+                                color = topBorderColor,
+                                start = androidx.compose.ui.geometry.Offset(0f, 0f),
+                                end = androidx.compose.ui.geometry.Offset(size.width, 0f),
+                                strokeWidth = 1f
+                            )
+                        }
+                        .padding(16.dp)
+                        .padding(bottom = 32.dp)
+                        .navigationBarsPadding(),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    ControlButtonsCard(
+                        workoutState = uiState.workoutState,
+                        viewModel = viewModel,
+                        integrityManager = integrityManager,
+                        onRequestNotificationPermission = onRequestNotificationPermission,
+                        inBottomBar = true
+                    )
+                }
             }
             if (showIntegrityDialog) {
                 IntegrityDialog(
