@@ -106,7 +106,37 @@ fun InfoScreen(onBack: () -> Unit) {
                 ExpandableInfoCard(
                     icon = Icons.Default.Info,
                     title = "What is IWT?",
-                    content = """IWT, or Interval Walking Training, is a Japanese walking technique that involves alternating between fast and slow walking in timed intervals. It's a simple yet effective way to improve fitness, boost metabolism, and potentially reduce the risk of lifestyle-related diseases.\n\nThe Basics:\nIWT typically involves walking at a brisk pace (around 70% of peak aerobic capacity) for 3 minutes, followed by walking at a slower pace (around 40% of peak aerobic capacity) for another 3 minutes.\n\nThe Cycle:\nThis 3-minute fast, 3-minute slow pattern is repeated for a total of 30 minutes or more.\n\nBenefits:\nIWT can lead to improved physical fitness, increased muscle strength, better blood sugar control, and potentially reduced blood pressure.\n\nAccessibility:\nThis method is suitable for various fitness levels and can be adapted to individual preferences and abilities.\n\nHow to get started:\n1. Consult your doctor: Before starting any new exercise routine, especially if you have pre-existing health conditions, it's always a good idea to consult with your doctor.\n2. Find a comfortable pace: Start with a pace that allows you to comfortably maintain the 3-minute fast and slow intervals.\n3. Be consistent: Aim to incorporate IWT into your routine regularly for optimal results.\n4. Adjust as needed: As your fitness improves, you can gradually increase the intensity and duration of your fast-paced intervals."""
+                    content = """Interval Walking Training (IWT), often called the "Japanese Walking Method," is a structured fitness technique that alternates between 3 minutes of brisk walking (high intensity) and 3 minutes of slow walking (low intensity).
+
+How to Perform the IWT Technique
+The standard protocol developed by Dr. Hiroshi Nose at Shinshu University involves these steps:
+
+• Warm-up: Start with 3–5 minutes of slow walking to loosen joints and prepare your muscles.
+
+• Brisk Interval (3 minutes): Walk at roughly 70% of your maximum effort. Use the "Talk Test"—you should be breathing heavily enough that holding a full conversation is difficult, but you can still speak in brief sentences. Maintain a tall posture, swing your arms vigorously from the shoulders, and take longer strides than usual.
+
+• Slow Interval (3 minutes): Slow down to about 40% of your maximum effort—a relaxed, comfortable stroll.
+
+• Repeat: Complete 5 cycles for a total of 30 minutes of interval training.
+
+• Cool-down: Finish with 3–5 minutes of slow walking and light stretching.
+
+Core Principles for Best Results
+• Frequency: Aim for 4 or more days per week to see significant improvements in aerobic capacity and muscle strength.
+
+• Intensity over Steps: Unlike the traditional 10,000-step goal, IWT focuses on the intensity of the walk. Research shows it can be more effective for heart health and blood sugar control than walking at a steady moderate pace.
+
+• Sustainability: If 30 minutes is too much initially, you can break it into three 10-minute sessions throughout the day.
+
+Key Benefits
+• Heart & Metabolic Health: Proven to lower blood pressure, improve insulin sensitivity, and boost VO2 max (aerobic fitness).
+
+• Physical Strength: Specifically targets lower body strength, including the glutes, hamstrings, and quads.
+
+• Mental Well-being: Shown to reduce depression scores and improve sleep quality and mood.
+
+Getting Started
+Consult your doctor before starting any new exercise routine, especially if you have pre-existing health conditions. Find a comfortable pace, be consistent, and adjust intensity as your fitness improves."""
                 )
                 ExpandableInfoCard(
                     icon = Icons.Default.Lock,

@@ -10,10 +10,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MilitaryTech
 import androidx.compose.material.icons.filled.MonitorHeart
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.*
@@ -44,16 +47,13 @@ fun OnboardingScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            CenterAlignedTopAppBar(
                 title = {
-                    Box(Modifier.fillMaxWidth()) {
-                        Text(
-                            text = "Onboarding",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.align(Alignment.Center)
-                        )
-                    }
+                    Text(
+                        text = "Onboarding",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
                 },
                 navigationIcon = {
                     IconButton(onClick = onSkip) {
@@ -63,7 +63,7 @@ fun OnboardingScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                     containerColor = surfaceColor,
                     titleContentColor = MaterialTheme.colorScheme.onSurface,
                     navigationIconContentColor = MaterialTheme.colorScheme.onSurface
@@ -76,11 +76,24 @@ fun OnboardingScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            // Page indicator (pill for active, dot for inactive – like HTML)
+            // Pager content
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) { page ->
+                when (page) {
+                    0 -> OnboardingPageIntervalWalking()
+                    1 -> OnboardingPageAppFeatures()
+                }
+            }
+
+            // Page indicator at bottom (pill for active, dot for inactive)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 16.dp),
+                    .padding(vertical = 12.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -102,19 +115,6 @@ fun OnboardingScreen(
                                     MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                             )
                     )
-                }
-            }
-
-            // Pager content
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) { page ->
-                when (page) {
-                    0 -> OnboardingPageIntervalWalking()
-                    1 -> OnboardingPageAppFeatures()
                 }
             }
 
@@ -185,15 +185,15 @@ fun OnboardingPageIntervalWalking() {
         Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = buildAnnotatedString {
-                append("Interval Walking Training is a scientifically proven method: alternate between ")
+                append("Interval Walking Training (IWT), often called the \"Japanese Walking Method,\" alternates between ")
                 withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)) {
                     append("3 minutes")
                 }
-                append(" of fast walking and ")
+                append(" of brisk walking (high intensity, ~70% effort) and ")
                 withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)) {
                     append("3 minutes")
                 }
-                append(" of slow walking.")
+                append(" of slow walking (low intensity, ~40% effort). The standard protocol is 5 cycles for 30 minutes.")
             },
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
@@ -298,17 +298,35 @@ fun OnboardingPageIntervalWalking() {
         }
         Spacer(modifier = Modifier.height(32.dp))
 
-        // Benefits grid (like HTML)
+        // Benefits grid (from IWT research: heart/metabolic, strength, mental, intensity, sustainability)
+        BenefitCard(
+            icon = Icons.Filled.Favorite,
+            title = "Heart & Metabolic Health",
+            subtitle = "Lowers blood pressure, improves insulin sensitivity, and boosts VO2 max (aerobic fitness)."
+        )
+        Spacer(modifier = Modifier.height(16.dp))
         BenefitCard(
             icon = Icons.Filled.FitnessCenter,
-            title = "Boost Fitness",
-            subtitle = "Increase aerobic capacity efficiently."
+            title = "Physical Strength",
+            subtitle = "Targets lower body strength: glutes, hamstrings, and quads."
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        BenefitCard(
+            icon = Icons.Filled.Psychology,
+            title = "Mental Well-being",
+            subtitle = "Shown to reduce depression scores and improve sleep quality and mood."
         )
         Spacer(modifier = Modifier.height(16.dp))
         BenefitCard(
             icon = Icons.Filled.MonitorHeart,
-            title = "Control Blood Sugar",
-            subtitle = "Proven to help manage glucose levels."
+            title = "Intensity Over Steps",
+            subtitle = "Focus on effort, not step count. More effective for heart and blood sugar than steady walking."
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        BenefitCard(
+            icon = Icons.Filled.Accessibility,
+            title = "Sustainable & Flexible",
+            subtitle = "Aim for 4+ days per week. Can do three 10-minute sessions if 30 minutes is too much."
         )
         Spacer(modifier = Modifier.height(120.dp)) // space above sticky button
     }
