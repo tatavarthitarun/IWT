@@ -32,10 +32,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tatav.iwt.AppSettings
+import com.tatav.iwt.ui.theme.IWTShapes
+import com.tatav.iwt.ui.theme.PhaseConfig
 import com.tatav.iwt.WorkoutState
 import com.tatav.iwt.WorkoutUiState
 
@@ -77,13 +78,6 @@ fun WorkoutProgressCard(uiState: WorkoutUiState, settings: AppSettings) {
         end - currentTime
     } else 0
 
-    val phaseColors = mapOf(
-        "Warm Up" to Color(0xFF64B5F6),
-        "Slow Walk" to Color(0xFF81C784),
-        "Fast Walk" to Color(0xFFE57373),
-        "Cool Down" to Color(0xFFBA68C8)
-    )
-
     // Animated values
     val infiniteTransition = rememberInfiniteTransition(label = "workout")
     val pulseAnimation by infiniteTransition.animateFloat(
@@ -106,10 +100,19 @@ fun WorkoutProgressCard(uiState: WorkoutUiState, settings: AppSettings) {
         label = "glow"
     )
 
+    val nextPhaseName = phases.getOrNull(currentPhaseIndex + 1)?.third ?: ""
+
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+        shape = IWTShapes.cardMedium,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+        ),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Box(
             modifier = Modifier
@@ -117,8 +120,8 @@ fun WorkoutProgressCard(uiState: WorkoutUiState, settings: AppSettings) {
                 .background(
                     brush = Brush.linearGradient(
                         colors = listOf(
-                            MaterialTheme.colorScheme.surface,
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.8f)
                         )
                     )
                 )
@@ -140,32 +143,26 @@ fun WorkoutProgressCard(uiState: WorkoutUiState, settings: AppSettings) {
                             .background(
                                 brush = Brush.radialGradient(
                                     colors = listOf(
-                                        phaseColors[currentPhase]?.copy(alpha = 0.3f) ?: MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
-                                        phaseColors[currentPhase]?.copy(alpha = 0.1f) ?: MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                                        PhaseConfig.colorFor(currentPhase).copy(alpha = 0.3f),
+                                        PhaseConfig.colorFor(currentPhase).copy(alpha = 0.1f)
                                     )
                                 ),
-                                shape = RoundedCornerShape(20.dp)
+                                shape = IWTShapes.cardLarge
                             )
                             .border(
                                 width = 3.dp,
                                 brush = Brush.linearGradient(
                                     colors = listOf(
-                                        phaseColors[currentPhase] ?: MaterialTheme.colorScheme.primary,
-                                        phaseColors[currentPhase]?.copy(alpha = 0.6f) ?: MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                                        PhaseConfig.colorFor(currentPhase),
+                                        PhaseConfig.colorFor(currentPhase).copy(alpha = 0.6f)
                                     )
                                 ),
-                                shape = RoundedCornerShape(20.dp)
+                                shape = IWTShapes.cardLarge
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = when (currentPhase) {
-                                "Warm Up" -> "🔥"
-                                "Slow Walk" -> "🚶"
-                                "Fast Walk" -> "🏃"
-                                "Cool Down" -> "❄️"
-                                else -> "⏱️"
-                            },
+                            text = PhaseConfig.emojiFor(currentPhase).ifEmpty { "⏱️" },
                             style = MaterialTheme.typography.headlineLarge
                         )
                     }
@@ -174,7 +171,7 @@ fun WorkoutProgressCard(uiState: WorkoutUiState, settings: AppSettings) {
 
                     Column {
                         Text(
-                            text = "Current Activity",
+                            text = "Current Phase",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -182,55 +179,64 @@ fun WorkoutProgressCard(uiState: WorkoutUiState, settings: AppSettings) {
                             text = currentPhase,
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold,
-                            color = phaseColors[currentPhase] ?: MaterialTheme.colorScheme.primary
+                            color = PhaseConfig.colorFor(currentPhase)
                         )
+                        // Time left in phase: big X:XX + "Phase Left"
+                        if (uiState.workoutState == WorkoutState.RUNNING && timeInCurrentPhase > 0) {
+                            Text(
+                                text = "${timeInCurrentPhase / 60}:${String.format("%02d", timeInCurrentPhase % 60)}",
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = PhaseConfig.colorFor(currentPhase),
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Phase Left",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         // Phase description
                         Text(
-                            text = when (currentPhase) {
-                                "Warm Up" -> "Getting your body ready"
-                                "Slow Walk" -> "Steady pace, focus on form"
-                                "Fast Walk" -> "Pick up the pace!"
-                                "Cool Down" -> "Recovery time"
-                                else -> "Stay focused"
-                            },
+                            text = PhaseConfig.descriptionFor(currentPhase).ifEmpty { "Stay focused" },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        // Time remaining in current phase
-                        if (uiState.workoutState == WorkoutState.RUNNING && timeInCurrentPhase > 0) {
-                            Text(
-                                text = "${timeInCurrentPhase / 60}:${String.format("%02d", timeInCurrentPhase % 60)} left in this phase",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = phaseColors[currentPhase] ?: MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // Overall Progress Section
-                Column(
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                // Next: [next phase name] and Step N of M
+                if (nextPhaseName.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(12.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Workout Progress",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            text = "Next: $nextPhaseName",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.Medium
                         )
                         Text(
                             text = "Phase ${currentPhaseIndex + 1} of ${phases.size}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.SemiBold
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // Overall Progress Section (horizontal bar + Phase N of M is above with Next)
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Workout Progress",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
 
                     Spacer(modifier = Modifier.height(12.dp))
 
@@ -266,8 +272,8 @@ fun WorkoutProgressCard(uiState: WorkoutUiState, settings: AppSettings) {
                                 .background(
                                     brush = Brush.horizontalGradient(
                                         colors = listOf(
-                                            phaseColors[currentPhase] ?: MaterialTheme.colorScheme.primary,
-                                            phaseColors[currentPhase]?.copy(alpha = 0.7f) ?: MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                                            PhaseConfig.colorFor(currentPhase),
+                                            PhaseConfig.colorFor(currentPhase).copy(alpha = 0.7f)
                                         )
                                     )
                                 )
@@ -283,8 +289,8 @@ fun WorkoutProgressCard(uiState: WorkoutUiState, settings: AppSettings) {
                                     .background(
                                         brush = Brush.horizontalGradient(
                                             colors = listOf(
-                                                phaseColors[currentPhase]?.copy(alpha = glowAnimation * 0.3f) ?: Color.Transparent,
-                                                Color.Transparent
+                                                PhaseConfig.colorFor(currentPhase).copy(alpha = glowAnimation * 0.3f),
+                                                androidx.compose.ui.graphics.Color.Transparent
                                             )
                                         )
                                     )
@@ -308,7 +314,7 @@ fun WorkoutProgressCard(uiState: WorkoutUiState, settings: AppSettings) {
                         Text(
                             text = "${((currentTime * 100) / totalDuration)}%",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = phaseColors[currentPhase] ?: MaterialTheme.colorScheme.primary,
+                            color = PhaseConfig.colorFor(currentPhase),
                             fontWeight = FontWeight.Bold
                         )
                         Text(

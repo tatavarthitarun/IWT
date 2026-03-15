@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -19,17 +18,27 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tatav.iwt.UserStats
+import com.tatav.iwt.ui.theme.StitchAchievement
+import com.tatav.iwt.ui.theme.StitchSuccess
+import com.tatav.iwt.ui.theme.StitchWarning
+import com.tatav.iwt.ui.theme.IWTShapes
 
 @Composable
 fun StreakCard(userStats: UserStats, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+        shape = IWTShapes.cardMedium,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+        ),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Box(
             modifier = Modifier
@@ -37,8 +46,8 @@ fun StreakCard(userStats: UserStats, modifier: Modifier = Modifier) {
                 .background(
                     brush = androidx.compose.ui.graphics.Brush.linearGradient(
                         colors = listOf(
-                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.8f),
-                            MaterialTheme.colorScheme.surface
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                         )
                     )
                 )
@@ -65,7 +74,7 @@ fun StreakCard(userStats: UserStats, modifier: Modifier = Modifier) {
                         icon = "🔥",
                         value = userStats.dailyStreak.toString(),
                         label = "Day Streak",
-                        color = if (userStats.dailyStreak >= 7) Color(0xFFFF6B35) else MaterialTheme.colorScheme.primary
+                        color = if (userStats.dailyStreak >= 7) StitchWarning else MaterialTheme.colorScheme.primary
                     )
 
                     // Weekly Streak
@@ -73,15 +82,15 @@ fun StreakCard(userStats: UserStats, modifier: Modifier = Modifier) {
                         icon = "📅",
                         value = userStats.weeklyStreak.toString(),
                         label = "Week Streak",
-                        color = if (userStats.weeklyStreak >= 4) Color(0xFF4CAF50) else MaterialTheme.colorScheme.primary
+                        color = if (userStats.weeklyStreak >= 4) StitchSuccess else MaterialTheme.colorScheme.primary
                     )
 
-                    // Total Workouts
+                    // Total workouts
                     StatItem(
                         icon = "💪",
                         value = userStats.totalWorkouts.toString(),
-                        label = "Total",
-                        color = if (userStats.totalWorkouts >= 50) Color(0xFF9C27B0) else MaterialTheme.colorScheme.primary
+                        label = "Workouts",
+                        color = if (userStats.totalWorkouts >= 50) StitchAchievement else MaterialTheme.colorScheme.primary
                     )
                 }
 

@@ -28,8 +28,15 @@ fun ControlButtonsCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(20.dp),
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+        ),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier.padding(20.dp),
@@ -171,7 +178,28 @@ fun ControlButtonsCard(
                     }
                 }
 
-                WorkoutState.FINISHED -> TODO()
+                WorkoutState.FINISHED -> {
+                    Button(
+                        onClick = { viewModel.resetWorkout() },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.tertiary
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Stop,
+                                contentDescription = "Reset",
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text("Reset Workout")
+                        }
+                    }
+                }
             }
         }
     }

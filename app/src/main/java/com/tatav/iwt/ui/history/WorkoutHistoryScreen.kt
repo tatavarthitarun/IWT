@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.util.Log
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,11 +21,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -57,6 +61,9 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.tatav.iwt.data.WorkoutHistoryViewModel
 import com.tatav.iwt.data.WorkoutSession
+import com.tatav.iwt.ui.theme.IWTShapes
+import com.tatav.iwt.ui.theme.StitchSuccess
+import com.tatav.iwt.ui.theme.StitchWarning
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -88,6 +95,20 @@ fun WorkoutHistoryScreen(viewModel: WorkoutHistoryViewModel, onBack: () -> Unit)
         }
     ) { innerPadding ->
         LazyColumn(modifier = Modifier.padding(innerPadding)) {
+            item {
+                SummaryBlock(sessions = sessions)
+            }
+            item {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "RECENT SESSIONS",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
             items(
                 items = sessions,
                 key = { it.id }
@@ -114,7 +135,7 @@ fun WorkoutHistoryScreen(viewModel: WorkoutHistoryViewModel, onBack: () -> Unit)
                         showDeleteDialog = null
                     }
                 ) {
-                    Text("Delete", color = Color.Red)
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -135,6 +156,67 @@ fun WorkoutHistoryScreen(viewModel: WorkoutHistoryViewModel, onBack: () -> Unit)
 }
 
 @Composable
+private fun SummaryBlock(sessions: List<WorkoutSession>) {
+    val totalWorkouts = sessions.size
+    val totalMinutes = sessions.sumOf { it.durationMinutes }
+    val totalTimeText = if (totalMinutes >= 60) {
+        "%.1fh".format(totalMinutes / 60.0)
+    } else {
+        "$totalMinutes min"
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        SummaryCard(
+            label = "TOTAL WORKOUTS",
+            value = "$totalWorkouts",
+            modifier = Modifier.weight(1f)
+        )
+        SummaryCard(
+            label = "TOTAL TIME",
+            value = totalTimeText,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun SummaryCard(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = primary.copy(alpha = 0.1f)
+        ),
+        border = BorderStroke(1.dp, primary.copy(alpha = 0.3f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@Composable
 fun WorkoutHistoryItem(
     session: WorkoutSession,
     onLongPress: () -> Unit,
@@ -142,56 +224,70 @@ fun WorkoutHistoryItem(
 ) {
     val context = LocalContext.current
     val isCompletedWorkout = session.notes?.contains("Workout completed") == true
-    
-    // Debug logging
+
     LaunchedEffect(session) {
         Log.d("WorkoutHistory", "Session: ${session.durationMinutes} min, completed: $isCompletedWorkout, notes: ${session.notes}")
     }
-    
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(8.dp)
+            .padding(horizontal = 16.dp, vertical = 6.dp)
             .pointerInput(Unit) {
                 detectTapGestures(
-                    onTap = { 
-                        Log.d("WorkoutHistory", "Card tapped")
-                        onClick() 
-                    },
-                    onLongPress = { 
-                        Log.d("WorkoutHistory", "Card long pressed")
-                        onLongPress() 
-                    }
+                    onTap = { onClick() },
+                    onLongPress = { onLongPress() }
                 )
-            }
+            },
+        shape = IWTShapes.cardSmall,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        ),
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(Modifier.padding(16.dp)) {
+            // (1) Full workout completed + green check at top if completed
+            if (isCompletedWorkout) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        Icons.Default.CheckCircle,
+                        contentDescription = "Completed",
+                        tint = StitchSuccess,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = "Full workout completed",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = StitchSuccess,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+            // (2) Date (bold) and (6) share button
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = SimpleDateFormat("MMM dd, yyyy 'at' HH:mm", Locale.getDefault())
-                            .format(Date(session.timestamp)),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "${session.durationMinutes} minutes • ${session.intervals.size} intervals",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                
+                Text(
+                    text = SimpleDateFormat("MMM dd, yyyy 'at' HH:mm", Locale.getDefault())
+                        .format(Date(session.timestamp)),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
                 if (isCompletedWorkout) {
                     IconButton(
-                        onClick = {
-                            Log.d("WorkoutHistory", "Share button clicked")
-                            shareWorkoutToSocialMedia(context, session)
-                        }
+                        onClick = { shareWorkoutToSocialMedia(context, session) }
                     ) {
                         Icon(
                             Icons.Default.Share,
@@ -201,7 +297,44 @@ fun WorkoutHistoryItem(
                     }
                 }
             }
-            
+
+            // (3) Duration and intervals with schedule/layers icons
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Default.Timer,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "${session.durationMinutes} minutes",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Default.Repeat,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "${session.intervals.size} intervals",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // (4) Notes below if any
             session.notes?.let { notes ->
                 if (notes.isNotBlank()) {
                     Spacer(modifier = Modifier.height(8.dp))
@@ -212,7 +345,8 @@ fun WorkoutHistoryItem(
                     )
                 }
             }
-            
+
+            // (5) Streak/achievement row if present
             session.streakInfo?.let { streakInfo ->
                 if (streakInfo.dailyStreak > 0 || streakInfo.achievements.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(8.dp))
@@ -222,14 +356,14 @@ fun WorkoutHistoryItem(
                         Icon(
                             Icons.Default.LocalFireDepartment,
                             contentDescription = "Streak",
-                            tint = Color(0xFFFF9800),
+                            tint = StitchWarning,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "${streakInfo.dailyStreak} day streak",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFFFF9800)
+                            color = StitchWarning
                         )
                         if (streakInfo.achievements.isNotEmpty()) {
                             Spacer(modifier = Modifier.width(8.dp))
@@ -239,27 +373,6 @@ fun WorkoutHistoryItem(
                             )
                         }
                     }
-                }
-            }
-            
-            if (isCompletedWorkout) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Default.CheckCircle,
-                        contentDescription = "Completed",
-                        tint = Color.Green,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Full workout completed",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.Green,
-                        fontWeight = FontWeight.Medium
-                    )
                 }
             }
         }
@@ -322,9 +435,15 @@ fun WorkoutDetailsDialog(
                         Spacer(modifier = Modifier.height(16.dp))
                         Card(
                             modifier = Modifier.fillMaxWidth(),
+                            shape = IWTShapes.cardSmall,
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.primaryContainer
-                            )
+                            ),
+                            border = BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                            ),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(

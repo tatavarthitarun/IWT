@@ -13,11 +13,21 @@ fun IWTTheme(
 ) {
     val colorScheme = if (darkTheme) {
         darkColorScheme(
-            primary = Color(0xFF90CAF9), secondary = Color(0xFF81C784), tertiary = Color(0xFFFFCC80)
+            primary = StitchPrimaryDark,
+            secondary = StitchSuccess,
+            tertiary = StitchWarning,
+            background = StitchBackgroundDark,
+            surface = StitchBackgroundDark,
+            outline = StitchCardBorderDark
         )
     } else {
         lightColorScheme(
-            primary = Color(0xFF1976D2), secondary = Color(0xFF388E3C), tertiary = Color(0xFFFFA000)
+            primary = StitchPrimary,
+            secondary = StitchSuccess,
+            tertiary = StitchWarning,
+            background = StitchBackgroundLight,
+            surface = StitchBackgroundLight,
+            outline = StitchCardBorderLight
         )
     }
 

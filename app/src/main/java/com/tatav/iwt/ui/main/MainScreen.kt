@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -17,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
@@ -30,6 +30,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -50,6 +51,7 @@ import com.tatav.iwt.WorkoutState
 import com.tatav.iwt.WorkoutViewModel
 import com.tatav.iwt.ui.components.StreakCard
 import com.tatav.iwt.ui.components.WorkoutProgressCard
+import com.tatav.iwt.ui.theme.IWTShapes
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,10 +82,10 @@ fun MainScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(32.dp)
+                                .size(40.dp)
                                 .background(
                                     color = MaterialTheme.colorScheme.primary,
-                                    shape = CircleShape
+                                    shape = IWTShapes.iconBadge
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
@@ -102,36 +104,33 @@ fun MainScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onShowSettings) {
+                    IconButton(onClick = onShowHistory) {
                         Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Settings"
+                            imageVector = Icons.Default.History,
+                            contentDescription = "History",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     IconButton(onClick = onShowInfo) {
                         Icon(
                             imageVector = Icons.Default.Info,
-                            contentDescription = "Information"
+                            contentDescription = "Information",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    IconButton(onClick = onShowHistory) {
-                        Icon(Icons.Default.History, contentDescription = "History")
+                    IconButton(onClick = onShowSettings) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = "Settings",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
                     titleContentColor = MaterialTheme.colorScheme.onSurface,
-                    actionIconContentColor = MaterialTheme.colorScheme.onSurface
+                    actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            )
-        },
-        bottomBar = {
-            ControlButtonsCard(
-                workoutState = uiState.workoutState,
-                viewModel = viewModel,
-                integrityManager = integrityManager,
-                onRequestNotificationPermission = onRequestNotificationPermission,
-                modifier = Modifier.navigationBarsPadding()
             )
         },
         containerColor = MaterialTheme.colorScheme.surface
@@ -153,13 +152,22 @@ fun MainScreen(
                     .fillMaxSize()
                     .padding(horizontal = 16.dp)
                     .padding(top = 12.dp, bottom = 8.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding(),
                 verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.Top),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // Timer card: Total Time Remaining, mono time, primary tint, 20dp radius
                 Card(
-                    shape = RoundedCornerShape(20.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+                    shape = IWTShapes.cardLarge,
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                    ),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Box(
                         modifier = Modifier
@@ -167,11 +175,11 @@ fun MainScreen(
                             .background(
                                 brush = Brush.radialGradient(
                                     colors = listOf(
-                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f),
-                                        MaterialTheme.colorScheme.surface
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                                        MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
                                     ),
                                     center = androidx.compose.ui.geometry.Offset(0.5f, 0.2f),
-                                    radius = 300f
+                                    radius = 400f
                                 )
                             )
                             .padding(20.dp),
@@ -181,6 +189,13 @@ fun MainScreen(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
+                                text = "TOTAL TIME REMAINING",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
                                 text = "${uiState.timeRemaining / 60}:${String.format("%02d", uiState.timeRemaining % 60)}",
                                 style = MaterialTheme.typography.displayLarge.copy(
                                     fontFamily = FontFamily.Monospace
@@ -188,21 +203,22 @@ fun MainScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Time Remaining",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.SemiBold
-                            )
                         }
                     }
                 }
-                // Progress Card
+                // Current phase card
                 WorkoutProgressCard(uiState, settings)
 
-                // Streak Card
+                // Your Progress
                 StreakCard(uiState.userStats)
+
+                // Control buttons (last card)
+                ControlButtonsCard(
+                    workoutState = uiState.workoutState,
+                    viewModel = viewModel,
+                    integrityManager = integrityManager,
+                    onRequestNotificationPermission = onRequestNotificationPermission
+                )
             }
             if (showIntegrityDialog) {
                 IntegrityDialog(

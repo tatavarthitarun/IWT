@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tatav.iwt.BuildConfig
 import com.tatav.iwt.ui.components.ExpandableInfoCard
-import androidx.compose.ui.graphics.Color
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,7 +83,7 @@ fun InfoScreen(onBack: () -> Unit) {
                     ) {
                         Text(
                             text = "IWT",
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onPrimary,
                             fontWeight = FontWeight.Bold,
                             fontSize = 22.sp
                         )

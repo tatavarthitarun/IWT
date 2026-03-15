@@ -2,19 +2,27 @@ package com.tatav.iwt.ui.onboarding
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.MilitaryTech
+import androidx.compose.material.icons.filled.MonitorHeart
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 
 @Composable
 fun OnboardingScreen(onGetStarted: () -> Unit) {
@@ -26,18 +34,22 @@ fun OnboardingScreen(onGetStarted: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(24.dp),
+                .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { page ->
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) { page ->
                 when (page) {
                     0 -> OnboardingPageIntervalWalking()
                     1 -> OnboardingPageAppFeatures()
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
-            // Custom page indicator
             Row(
                 modifier = Modifier.padding(8.dp),
                 horizontalArrangement = Arrangement.Center
@@ -59,26 +71,43 @@ fun OnboardingScreen(onGetStarted: () -> Unit) {
             }
             Spacer(modifier = Modifier.height(8.dp))
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 24.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 if (pagerState.currentPage > 0) {
-                    TextButton(onClick = {
-                        scope.launch {
-                            pagerState.animateScrollToPage(pagerState.currentPage - 1)
+                    TextButton(
+                        onClick = {
+                            scope.launch {
+                                pagerState.animateScrollToPage(pagerState.currentPage - 1)
+                            }
                         }
-                    }) { Text("Back") }
+                    ) {
+                        Text("Back")
+                    }
                 } else {
                     Spacer(modifier = Modifier.width(64.dp))
                 }
                 if (pagerState.currentPage < 1) {
-                    Button(onClick = {
-                        scope.launch {
-                            pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                            }
                         }
-                    }) { Text("Next") }
+                    ) {
+                        Text("Next")
+                    }
                 } else {
-                    Button(onClick = onGetStarted) {
+                    Button(
+                        onClick = onGetStarted,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(12.dp)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
                         Text(
                             "Get Started",
                             fontWeight = FontWeight.Bold
@@ -93,105 +122,226 @@ fun OnboardingScreen(onGetStarted: () -> Unit) {
 @Composable
 fun OnboardingPageIntervalWalking() {
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.Top
     ) {
-        Spacer(modifier = Modifier.height(32.dp))
         Text(
-            text = "What is IWT? (Interval Walking Training)",
-            style = MaterialTheme.typography.headlineSmall,
+            text = "What is IWT?",
+            style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = "IWT is a Japanese walking technique that alternates 3 minutes of brisk walking (about 70% effort) with 3 minutes of slow walking (about 40% effort). Repeat this cycle for 30 minutes or more.\n\nBenefits include improved fitness, muscle strength, blood sugar control, and reduced blood pressure. IWT is accessible for all fitness levels and can be adapted to your needs!\n\nHow to get started:\n1. Consult your doctor if you have health conditions.\n2. Start at a comfortable pace.\n3. Be consistent for best results.\n4. Gradually increase intensity as you improve.",
+            text = "Interval Walking Training is a scientifically proven method: alternate between 3 minutes of fast walking and 3 minutes of slow walking.",
             style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(modifier = Modifier.height(32.dp))
-        Text("🚶‍♂️ ➡️ 🏃 ➡️ 🚶‍♂️", fontSize = 32.sp)
+        Spacer(modifier = Modifier.height(24.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("🚶‍♂️", fontSize = 32.sp)
+                    }
+                    Text("→", fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("🏃", fontSize = 32.sp)
+                    }
+                    Text("→", fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("🚶‍♂️", fontSize = 32.sp)
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    Text(
+                        "3 MIN SLOW",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        "3 MIN FAST",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        "3 MIN SLOW",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+        BenefitCard(
+            icon = Icons.Filled.FitnessCenter,
+            title = "Boost Fitness",
+            subtitle = "Increase aerobic capacity efficiently."
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        BenefitCard(
+            icon = Icons.Filled.MonitorHeart,
+            title = "Control Blood Sugar",
+            subtitle = "Proven to help manage glucose levels."
+        )
+    }
+}
+
+@Composable
+private fun BenefitCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(16.dp))
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }
 
 @Composable
 fun OnboardingPageAppFeatures() {
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.Top
     ) {
-        Spacer(modifier = Modifier.height(32.dp))
-        Box(
-            modifier = Modifier
-                .size(80.dp)
-                .background(
-                    color = MaterialTheme.colorScheme.primary,
-                    shape = CircleShape
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "IWT",
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = 32.sp
-            )
-        }
-        Spacer(modifier = Modifier.height(24.dp))
         Text(
-            text = "Welcome to IWT - Interval Walking Training!",
-            style = MaterialTheme.typography.headlineSmall,
+            text = "Welcome to IWT",
+            style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "IWT (Interval Walking Training) is a simple, effective way to boost fitness and health by alternating fast and slow walking. Suitable for all levels!",
+            text = "Your personal companion for effective interval walking.",
             style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(modifier = Modifier.height(16.dp))
-        FeatureHighlight(
-            icon = "🔥",
+        Spacer(modifier = Modifier.height(24.dp))
+        FeatureRow(
+            icon = Icons.Filled.MilitaryTech,
             title = "Streaks & Achievements",
-            desc = "Stay motivated with daily streaks and unlock badges as you progress!"
+            description = "Stay motivated with daily goals and collect rewards as you progress."
         )
-        FeatureHighlight(
-            icon = "🏃",
+        Spacer(modifier = Modifier.height(12.dp))
+        FeatureRow(
+            icon = Icons.Filled.Timer,
             title = "Easy Workouts",
-            desc = "Start, pause, and track your interval walks with a single tap."
+            description = "Simple voice guidance and clear timers so you can focus on the path."
         )
-        FeatureHighlight(
-            icon = "📱",
+        Spacer(modifier = Modifier.height(12.dp))
+        FeatureRow(
+            icon = Icons.Filled.Widgets,
             title = "Home Screen Widget",
-            desc = "Control your workout and view progress right from your home screen."
-        )
-        FeatureHighlight(
-            icon = "⚙️",
-            title = "Personalized Settings",
-            desc = "Customize your workout duration, theme, and more."
+            description = "Check your progress at a glance without even opening the app."
         )
     }
 }
 
 @Composable
-fun FeatureHighlight(icon: String, title: String, desc: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.Top
+private fun FeatureRow(
+    icon: ImageVector,
+    title: String,
+    description: String
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
     ) {
-        Text(icon, fontSize = 24.sp, modifier = Modifier.padding(end = 12.dp))
-        Column {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(
-                desc,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(16.dp))
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
-} 
+}
