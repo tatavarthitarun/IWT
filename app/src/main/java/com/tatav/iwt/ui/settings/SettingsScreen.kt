@@ -47,10 +47,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.tatav.iwt.R
 import com.tatav.iwt.AppSettings
 import com.tatav.iwt.ui.components.ThemeMode
 import com.tatav.iwt.ui.components.ThemeModeButton
@@ -77,6 +79,7 @@ fun SettingsScreen(
     var includeCoolDown by remember { mutableStateOf(settings.includeCoolDown) }
     var voiceEnabled by remember { mutableStateOf(settings.voiceEnabled) }
     var hapticEnabled by remember { mutableStateOf(settings.hapticEnabled) }
+    val adjustDurationDesc = stringResource(R.string.a11y_adjust_workout_duration)
 
     Scaffold(
         topBar = {
@@ -84,7 +87,7 @@ fun SettingsScreen(
                 title = { Text("Settings", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
                     }
                 },
                 actions = {
@@ -180,7 +183,7 @@ fun SettingsScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .semantics {
-                                        contentDescription = "Adjust workout duration"
+                                        contentDescription = adjustDurationDesc
                                     }
                             )
                             Text(

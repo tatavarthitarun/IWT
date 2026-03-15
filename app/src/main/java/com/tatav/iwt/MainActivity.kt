@@ -88,6 +88,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -653,8 +654,17 @@ class WorkoutViewModel(
         // Cancel any running timer first
         timerJob?.cancel()
         
+        val wasInProgress = _uiState.value.workoutState == WorkoutState.RUNNING || _uiState.value.workoutState == WorkoutState.PAUSED
+        
+        // Announce "End Work out" when user taps stop button (not for natural completion)
+        if (wasInProgress) {
+            val s = settings.value
+            if (s.voiceEnabled) speak("End Work out")
+            if (s.hapticEnabled) hapticManager?.vibrateOnce()
+        }
+        
         // Save partial workout if it was in progress
-        if (_uiState.value.workoutState == WorkoutState.RUNNING || _uiState.value.workoutState == WorkoutState.PAUSED) {
+        if (wasInProgress) {
             savePartialWorkout()
         }
         
@@ -1243,7 +1253,7 @@ fun ExpandableInfoCard(icon: ImageVector, title: String, content: String) {
                 )
                 Icon(
                     imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (isExpanded) "Collapse" else "Expand",
+                    contentDescription = if (isExpanded) stringResource(R.string.a11y_collapse) else stringResource(R.string.a11y_expand),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -1579,7 +1589,7 @@ fun ControlButtonsCard(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.PlayArrow,
-                                    contentDescription = "Resume",
+                                    contentDescription = stringResource(R.string.a11y_button_resume),
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text("Resume")
@@ -1601,7 +1611,7 @@ fun ControlButtonsCard(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Stop,
-                                    contentDescription = "End Workout",
+                                    contentDescription = stringResource(R.string.a11y_button_end_workout),
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text("End")
@@ -1625,7 +1635,7 @@ fun ControlButtonsCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Pause,
-                                contentDescription = "Pause",
+                                contentDescription = stringResource(R.string.a11y_button_pause),
                                 modifier = Modifier.size(20.dp)
                             )
                             Text("Pause Workout")
@@ -1650,7 +1660,7 @@ fun ControlButtonsCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.PlayArrow,
-                                contentDescription = "Start",
+                                contentDescription = stringResource(R.string.a11y_button_start),
                                 modifier = Modifier.size(20.dp)
                             )
                             Text("Start Workout")
@@ -1673,7 +1683,7 @@ fun ControlButtonsCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Stop,
-                                contentDescription = "Reset",
+                                contentDescription = stringResource(R.string.a11y_button_reset),
                                 modifier = Modifier.size(20.dp)
                             )
                             Text("Reset Workout")
@@ -1772,7 +1782,7 @@ fun ExpandableSection(
             )
             Icon(
                 if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                contentDescription = if (isExpanded) "Collapse" else "Expand"
+                contentDescription = if (isExpanded) stringResource(R.string.a11y_collapse) else stringResource(R.string.a11y_expand)
             )
         }
         if (isExpanded) {
@@ -1874,12 +1884,13 @@ fun SettingsDialog(
 
 @Composable
 fun WorkoutDurationSetting(duration: Int, onDurationChange: (Int) -> Unit) {
+    val adjustDurationDesc = stringResource(R.string.a11y_adjust_workout_duration)
     SettingSection(title = "Workout Duration (minutes)") {
         Slider(value = duration.toFloat(),
             onValueChange = { onDurationChange(it.toInt()) },
             valueRange = 5f..60f,
             steps = 11,
-            modifier = Modifier.semantics { contentDescription = "Adjust workout duration" })
+            modifier = Modifier.semantics { contentDescription = adjustDurationDesc })
         Text("$duration minutes")
     }
 }
@@ -2012,7 +2023,7 @@ fun IntegrityDialog(
                             IntegrityState.CHECKING -> Icons.Default.Build
                             IntegrityState.UNKNOWN -> Icons.Default.Build
                         },
-                        contentDescription = "Integrity Status",
+                        contentDescription = stringResource(R.string.a11y_integrity_status),
                         tint = when (integrityState) {
                             IntegrityState.VERIFIED -> StitchSuccess
                             IntegrityState.FAILED -> MaterialTheme.colorScheme.error
@@ -2091,6 +2102,7 @@ fun SettingsScreen(
     }
     var includeWarmUp by remember { mutableStateOf(settings.includeWarmUp) }
     var includeCoolDown by remember { mutableStateOf(settings.includeCoolDown) }
+    val adjustDurationDesc = stringResource(R.string.a11y_adjust_workout_duration)
 
     Scaffold(
             topBar = {
@@ -2098,7 +2110,7 @@ fun SettingsScreen(
                     title = { Text("Settings", fontWeight = FontWeight.Bold) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
                         }
                     },
                     actions = {
@@ -2162,7 +2174,7 @@ fun SettingsScreen(
                                 valueRange = 5f..60f,
                                 steps = 11,
                                 modifier = Modifier.semantics {
-                                    contentDescription = "Adjust workout duration"
+                                    contentDescription = adjustDurationDesc
                                 }
                             )
                             Text(

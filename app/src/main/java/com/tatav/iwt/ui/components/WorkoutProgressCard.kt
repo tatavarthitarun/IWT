@@ -29,9 +29,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.tatav.iwt.R
 import com.tatav.iwt.AppSettings
 import com.tatav.iwt.ui.theme.PhaseConfig
 import com.tatav.iwt.WorkoutState
@@ -87,7 +91,12 @@ fun WorkoutProgressCard(uiState: WorkoutUiState, settings: AppSettings) {
     )
 
     val nextPhaseName = phases.getOrNull(currentPhaseIndex + 1)?.third ?: ""
-
+    val progressDesc = stringResource(
+        R.string.a11y_workout_progress,
+        (currentPhaseIndex + 1).coerceAtLeast(0),
+        phases.size,
+        nextPhaseName.ifEmpty { "—" }
+    )
     val progress = if (phases.isNotEmpty()) {
         val currentPhaseData = phases.getOrNull(currentPhaseIndex)
         if (currentPhaseData != null) {
@@ -98,7 +107,11 @@ fun WorkoutProgressCard(uiState: WorkoutUiState, settings: AppSettings) {
     } else 0f
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics {
+                contentDescription = progressDesc
+            },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant

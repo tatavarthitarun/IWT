@@ -7,7 +7,8 @@
     android:padding="12dp"
     android:background="@drawable/widget_background"
     android:clickable="true"
-    android:focusable="true">
+    android:focusable="true"
+    android:contentDescription="@string/a11y_widget_title">
 
     <!-- App Title -->
     <TextView
@@ -82,21 +83,21 @@
 
         <ImageButton
             android:id="@+id/widget_button_resume"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="@drawable/widget_button_background"
             android:src="@android:drawable/ic_media_play"
-            android:contentDescription="Resume"
+            android:contentDescription="@string/a11y_button_resume"
             android:visibility="gone"
             android:tint="#FFFFFF" />
 
         <ImageButton
             android:id="@+id/widget_button_end"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="@drawable/widget_button_background"
             android:src="@android:drawable/ic_menu_close_clear_cancel"
-            android:contentDescription="End"
+            android:contentDescription="@string/a11y_button_end"
             android:visibility="gone"
             android:tint="#FFFFFF" />
     </LinearLayout>
@@ -105,10 +106,10 @@
     <ImageButton
         android:id="@+id/widget_button"
         android:layout_width="match_parent"
-        android:layout_height="40dp"
+        android:layout_height="48dp"
         android:background="@drawable/widget_button_background"
         android:src="@android:drawable/ic_media_play"
-        android:contentDescription="Control"
+        android:contentDescription="@string/a11y_button_control"
         android:tint="#FFFFFF"
         android:visibility="visible" />
 
@@ -116,10 +117,10 @@
     <ImageButton
         android:id="@+id/widget_quick_start"
         android:layout_width="match_parent"
-        android:layout_height="40dp"
+        android:layout_height="48dp"
         android:background="@drawable/widget_button_background"
         android:src="@android:drawable/ic_media_play"
-        android:contentDescription="Quick Start"
+        android:contentDescription="@string/a11y_button_quick_start"
         android:tint="#FFD600"
         android:visibility="visible"
         android:layout_marginTop="6dp" />

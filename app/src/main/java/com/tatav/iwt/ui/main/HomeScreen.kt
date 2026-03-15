@@ -19,12 +19,14 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tatav.iwt.BuildConfig
+import com.tatav.iwt.R
 import com.tatav.iwt.IntegrityManager
 import com.tatav.iwt.WorkoutViewModel
 import com.tatav.iwt.data.WorkoutDatabaseProvider
@@ -90,7 +92,7 @@ fun HomeScreen(
                     IconButton(onClick = onShowSettings) {
                         Icon(
                             imageVector = Icons.Default.Settings,
-                            contentDescription = "Settings"
+                            contentDescription = stringResource(R.string.a11y_settings)
                         )
                     }
                 },
@@ -126,14 +128,14 @@ fun HomeScreen(
                     BottomNavItem(
                         modifier = Modifier.weight(1f),
                         icon = Icons.Default.History,
-                        label = "History",
+                        label = stringResource(R.string.a11y_nav_history),
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 }
                     )
                     BottomNavItem(
                         modifier = Modifier.weight(1f),
                         icon = Icons.Default.FitnessCenter,
-                        label = "Workout",
+                        label = stringResource(R.string.a11y_nav_workout),
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
                         iconSize = 28.dp
@@ -141,7 +143,7 @@ fun HomeScreen(
                     BottomNavItem(
                         modifier = Modifier.weight(1f),
                         icon = Icons.Default.Info,
-                        label = "Info",
+                        label = stringResource(R.string.a11y_nav_info),
                         selected = selectedTab == 2,
                         onClick = { selectedTab = 2 }
                     )

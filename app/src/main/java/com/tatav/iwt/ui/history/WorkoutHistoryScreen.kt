@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -59,6 +60,7 @@ import androidx.core.content.FileProvider
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import com.tatav.iwt.R
 import com.tatav.iwt.data.WorkoutHistoryViewModel
 import com.tatav.iwt.data.WorkoutSession
 import com.tatav.iwt.ui.theme.IWTShapes
@@ -93,7 +95,7 @@ fun WorkoutHistoryScreen(
                     title = { Text("Workout History") },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
                         }
                     }
                 )
@@ -264,7 +266,7 @@ fun WorkoutHistoryItem(
                 ) {
                     Icon(
                         Icons.Default.CheckCircle,
-                        contentDescription = "Completed",
+                        contentDescription = stringResource(R.string.a11y_completed),
                         tint = StitchSuccess,
                         modifier = Modifier.size(20.dp)
                     )
@@ -297,7 +299,7 @@ fun WorkoutHistoryItem(
                     ) {
                         Icon(
                             Icons.Default.Share,
-                            contentDescription = "Share workout",
+                            contentDescription = stringResource(R.string.a11y_share_workout),
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -361,7 +363,7 @@ fun WorkoutHistoryItem(
                     ) {
                         Icon(
                             Icons.Default.LocalFireDepartment,
-                            contentDescription = "Streak",
+                            contentDescription = stringResource(R.string.a11y_streak),
                             tint = StitchWarning,
                             modifier = Modifier.size(16.dp)
                         )
@@ -477,7 +479,7 @@ fun WorkoutDetailsDialog(
                         onDismiss()
                     }
                 ) {
-                    Icon(Icons.Default.Share, contentDescription = null)
+                    Icon(Icons.Default.Share, contentDescription = stringResource(R.string.a11y_share_workout))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Share")
                 }

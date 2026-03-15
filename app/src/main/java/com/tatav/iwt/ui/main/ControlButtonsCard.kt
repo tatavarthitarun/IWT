@@ -10,8 +10,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.tatav.iwt.R
 import com.tatav.iwt.WorkoutState
 import com.tatav.iwt.WorkoutViewModel
 import com.tatav.iwt.IntegrityManager
@@ -46,7 +48,7 @@ fun ControlButtonsCard(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.PlayArrow,
-                                    contentDescription = "Resume",
+                                    contentDescription = stringResource(R.string.a11y_button_resume),
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text("Resume")
@@ -68,7 +70,7 @@ fun ControlButtonsCard(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Stop,
-                                    contentDescription = "End Workout",
+                                    contentDescription = stringResource(R.string.a11y_button_end_workout),
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text("End")
@@ -95,7 +97,7 @@ fun ControlButtonsCard(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Pause,
-                                    contentDescription = "Pause",
+                                    contentDescription = stringResource(R.string.a11y_button_pause),
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text("Pause")
@@ -117,7 +119,7 @@ fun ControlButtonsCard(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Stop,
-                                    contentDescription = "End Workout",
+                                    contentDescription = stringResource(R.string.a11y_button_end_workout),
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text("End")
@@ -152,7 +154,7 @@ fun ControlButtonsCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.PlayArrow,
-                                contentDescription = "Start",
+                                contentDescription = stringResource(R.string.a11y_button_start),
                                 modifier = Modifier.size(24.dp)
                             )
                             Text(
@@ -181,7 +183,7 @@ fun ControlButtonsCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Stop,
-                                contentDescription = "Reset",
+                                contentDescription = stringResource(R.string.a11y_button_reset),
                                 modifier = Modifier.size(20.dp)
                             )
                             Text("Reset Workout")

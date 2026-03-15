@@ -41,11 +41,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tatav.iwt.R
 import com.tatav.iwt.IntegrityManager
 import com.tatav.iwt.WorkoutState
 import com.tatav.iwt.WorkoutViewModel
@@ -108,21 +112,21 @@ fun MainScreen(
                         IconButton(onClick = onShowHistory) {
                             Icon(
                                 imageVector = Icons.Default.History,
-                                contentDescription = "History",
+                                contentDescription = stringResource(R.string.a11y_history),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         IconButton(onClick = onShowInfo) {
                             Icon(
                                 imageVector = Icons.Default.Info,
-                                contentDescription = "Information",
+                                contentDescription = stringResource(R.string.a11y_information),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         IconButton(onClick = onShowSettings) {
                             Icon(
                                 imageVector = Icons.Default.Settings,
-                                contentDescription = "Settings",
+                                contentDescription = stringResource(R.string.a11y_settings),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -168,6 +172,11 @@ fun MainScreen(
                         ),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
+                        val timeRemainingDesc = stringResource(
+                                R.string.a11y_time_remaining,
+                                uiState.timeRemaining / 60,
+                                uiState.timeRemaining % 60
+                            )
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -175,6 +184,9 @@ fun MainScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Column(
+                                modifier = Modifier.semantics {
+                                    contentDescription = timeRemainingDesc
+                                },
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(

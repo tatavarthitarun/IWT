@@ -161,13 +161,13 @@ class WorkoutWidgetProvider : AppWidgetProvider() {
             "IDLE" -> {
                 views.setViewVisibility(R.id.widget_button, View.VISIBLE)
                 views.setImageViewResource(R.id.widget_button, android.R.drawable.ic_media_play)
-                views.setContentDescription(R.id.widget_button, "Start")
+                views.setContentDescription(R.id.widget_button, context.getString(R.string.a11y_button_start))
                 views.setOnClickPendingIntent(R.id.widget_button, getPendingSelfIntent(context, ACTION_START_WORKOUT))
             }
             "RUNNING" -> {
                 views.setViewVisibility(R.id.widget_button, View.VISIBLE)
                 views.setImageViewResource(R.id.widget_button, android.R.drawable.ic_media_pause)
-                views.setContentDescription(R.id.widget_button, "Pause")
+                views.setContentDescription(R.id.widget_button, context.getString(R.string.a11y_button_pause))
                 views.setOnClickPendingIntent(R.id.widget_button, getPendingSelfIntent(context, ACTION_PAUSE_WORKOUT))
             }
             "PAUSED" -> {
@@ -175,16 +175,16 @@ class WorkoutWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.widget_button_resume, View.VISIBLE)
                 views.setViewVisibility(R.id.widget_button_end, View.VISIBLE)
                 views.setImageViewResource(R.id.widget_button_resume, android.R.drawable.ic_media_play)
-                views.setContentDescription(R.id.widget_button_resume, "Resume")
+                views.setContentDescription(R.id.widget_button_resume, context.getString(R.string.a11y_button_resume))
                 views.setOnClickPendingIntent(R.id.widget_button_resume, getPendingSelfIntent(context, ACTION_RESUME_WORKOUT))
                 views.setImageViewResource(R.id.widget_button_end, android.R.drawable.ic_menu_close_clear_cancel)
-                views.setContentDescription(R.id.widget_button_end, "End Workout")
+                views.setContentDescription(R.id.widget_button_end, context.getString(R.string.a11y_button_end_workout))
                 views.setOnClickPendingIntent(R.id.widget_button_end, getPendingSelfIntent(context, ACTION_STOP_WORKOUT))
             }
             "FINISHED" -> {
                 views.setViewVisibility(R.id.widget_button, View.VISIBLE)
                 views.setImageViewResource(R.id.widget_button, android.R.drawable.ic_menu_close_clear_cancel)
-                views.setContentDescription(R.id.widget_button, "Reset")
+                views.setContentDescription(R.id.widget_button, context.getString(R.string.a11y_button_reset))
                 views.setOnClickPendingIntent(R.id.widget_button, getPendingSelfIntent(context, ACTION_STOP_WORKOUT))
             }
         }

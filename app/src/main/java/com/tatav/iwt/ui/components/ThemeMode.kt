@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.SettingsBrightness
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.remember
@@ -37,6 +38,7 @@ fun ThemeModeButton(mode: ThemeMode, currentMode: ThemeMode, onClick: () -> Unit
     }
     Surface(
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
