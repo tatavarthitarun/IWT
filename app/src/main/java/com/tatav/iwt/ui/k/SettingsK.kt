@@ -1,10 +1,12 @@
 package com.tatav.iwt.ui.k
 
+import com.tatav.iwt.ui.theme.iwtSpacing
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.net.Uri
+import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,12 +29,15 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import com.tatav.iwt.AppSettings
 import com.tatav.iwt.BuildConfig
 import com.tatav.iwt.R
+import com.tatav.iwt.i18n.AppLanguage
 import com.tatav.iwt.ui.theme.IWTTheme
 import com.tatav.iwt.ui.theme.IwtCorners
 import com.tatav.iwt.ui.theme.IwtDimens
@@ -73,7 +79,18 @@ private fun isDebuggable(context: Context): Boolean =
 @Composable
 fun SettingsK(settings: AppSettings, onSettingsChange: (AppSettings) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
+    var language by remember { mutableStateOf(AppLanguage.selected()) }
+    var voiceMissing by remember { mutableStateOf(false) }
+    // Ask the phone's voice engine if it can speak the app language (result is also logged, tag IwtTts).
+    DisposableEffect(language) {
+        val engine = AppLanguage.probeVoice(context, AppLanguage.effective(context)) { voiceMissing = it.missing }
+        onDispose { engine.shutdown() }
+    }
     SettingsKContent(
+        language = language,
+        onLanguageChange = { language = it; AppLanguage.select(context, it) },
+        voiceMissing = voiceMissing,
+        onInstallVoice = { installVoice(context) },
         settings = settings,
         debuggable = remember { isDebuggable(context) },
         versionName = BuildConfig.VERSION_NAME,
@@ -90,6 +107,14 @@ fun SettingsK(settings: AppSettings, onSettingsChange: (AppSettings) -> Unit, on
     )
 }
 
+/** Opens the phone's "install voice data" screen. Not every phone has one, so failure is silent. */
+private fun installVoice(context: Context) {
+    try {
+        context.startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: Exception) {
+    }
+}
+
 @Composable
 fun SettingsKContent(
     settings: AppSettings,
@@ -100,9 +125,14 @@ fun SettingsKContent(
     onBack: () -> Unit,
     onRate: () -> Unit,
     onTestCrash: () -> Unit,
+    language: AppLanguage = AppLanguage.SYSTEM,
+    onLanguageChange: (AppLanguage) -> Unit = {},
+    voiceMissing: Boolean = false,
+    onInstallVoice: () -> Unit = {},
 ) {
     val c = IwtTheme.colors
     var proDialog by remember { mutableStateOf(false) }
+    var languageDialog by remember { mutableStateOf(false) }
 
     Column(
         Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding()
@@ -134,9 +164,17 @@ fun SettingsKContent(
 
             Head(R.string.settings_head_cues)
             SwitchRow(R.string.settings_voice, R.string.settings_voice_sub, settings.voiceEnabled) { onSettingsChange(settings.copy(voiceEnabled = it)) }
+            if (voiceMissing) VoiceMissingNote(onInstallVoice)
             SwitchRow(R.string.settings_vibration, R.string.settings_vibration_sub, settings.hapticEnabled) { onSettingsChange(settings.copy(hapticEnabled = it)) }
 
             Head(R.string.settings_head_look)
+            InfoRow(
+                stringResource(R.string.settings_language),
+                null,
+                language.nativeName ?: stringResource(R.string.settings_language_system),
+                onClick = { languageDialog = true },
+                chevron = true,
+            )
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 IwtThemeName.entries.forEach { name ->
                     ThemeTile(name, selected = settings.themeName == name, modifier = Modifier.weight(1f)) {
@@ -173,6 +211,47 @@ fun SettingsKContent(
         }
     }
 
+    if (languageDialog) {
+        AlertDialog(
+            onDismissRequest = { languageDialog = false },
+            containerColor = c.background,
+            titleContentColor = c.ink,
+            textContentColor = c.ink,
+            title = { Text(stringResource(R.string.settings_language), style = TextStyle(fontFamily = IwtSerif, fontSize = 20.sp)) },
+            text = {
+                Column {
+                    AppLanguage.entries.forEach { option ->
+                        val label = option.nativeName ?: stringResource(R.string.settings_language_system)
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = IwtDimens.minTouch)
+                                .selectable(selected = option == language, role = Role.RadioButton, onClick = {
+                                    languageDialog = false
+                                    if (option != language) onLanguageChange(option)
+                                })
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            RadioButton(
+                                selected = option == language,
+                                onClick = null,
+                                colors = RadioButtonDefaults.colors(selectedColor = c.red, unselectedColor = c.muted),
+                            )
+                            Text(label, style = TextStyle(fontFamily = IwtSans, fontSize = 17.sp, color = c.ink))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { languageDialog = false },
+                    modifier = Modifier.heightIn(min = IwtDimens.minTouch),
+                    colors = ButtonDefaults.textButtonColors(contentColor = c.ink),
+                ) { Text(stringResource(R.string.settings_cancel), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)) }
+            },
+        )
+    }
+
     if (proDialog) {
         AlertDialog(
             onDismissRequest = { proDialog = false },
@@ -192,11 +271,27 @@ fun SettingsKContent(
     }
 }
 
+/** Shown under the Voice row when the phone has no voice for the app language. */
+@Composable
+private fun VoiceMissingNote(onInstall: () -> Unit) {
+    val c = IwtTheme.colors
+    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        Text(stringResource(R.string.settings_voice_missing), style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, lineHeight = 18.sp, color = c.muted))
+        TextButton(
+            onClick = onInstall,
+            modifier = Modifier.heightIn(min = IwtDimens.minTouch),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp),
+            colors = ButtonDefaults.textButtonColors(contentColor = c.red),
+        ) { Text(stringResource(R.string.settings_voice_install), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)) }
+        Hairline()
+    }
+}
+
 @Composable
 private fun Head(res: Int) {
     Text(
         stringResource(res),
-        style = TextStyle(fontFamily = IwtSans, fontSize = 12.sp, letterSpacing = 2.sp, color = IwtTheme.colors.muted),
+        style = TextStyle(fontFamily = IwtSans, fontSize = 12.sp, letterSpacing = iwtSpacing(2.sp), color = IwtTheme.colors.muted),
         modifier = Modifier.padding(top = 22.dp).semantics { heading() },
     )
 }
@@ -284,7 +379,7 @@ private fun ThemeTile(name: IwtThemeName, selected: Boolean, modifier: Modifier,
                     Modifier.align(Alignment.TopEnd).padding(5.dp)
                         .border(1.dp, p.goldLine, IwtCorners.tag).padding(horizontal = 5.dp, vertical = 1.dp),
                 ) {
-                    Text(stringResource(R.string.settings_theme_pro), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.sp, color = p.gold))
+                    Text(stringResource(R.string.settings_theme_pro), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = iwtSpacing(1.sp), color = p.gold))
                 }
             }
         }

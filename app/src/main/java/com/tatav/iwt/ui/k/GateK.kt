@@ -1,5 +1,6 @@
 package com.tatav.iwt.ui.k
 
+import com.tatav.iwt.ui.theme.iwtSpacing
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -52,6 +53,7 @@ import com.tatav.iwt.ui.theme.IwtCorners
 import com.tatav.iwt.ui.theme.IwtDimens
 import com.tatav.iwt.ui.theme.IwtSans
 import com.tatav.iwt.ui.theme.IwtSerif
+import com.tatav.iwt.ui.theme.IwtSerifJp
 import com.tatav.iwt.ui.theme.IwtTheme
 import com.tatav.iwt.ui.theme.IwtThemeName
 
@@ -74,7 +76,7 @@ import com.tatav.iwt.ui.theme.IwtThemeName
 @StringRes private fun unitRes(m: Milestone) =
     if (m.kind == GateKind.DAYS_IN_A_ROW) R.string.gate_unit_days else R.string.gate_unit_walks
 
-@StringRes private fun ordinalRes(m: Milestone) = when (m) {
+@StringRes internal fun ordinalRes(m: Milestone) = when (m) {
     Milestone.HATSU -> R.string.gate_ordinal_1
     Milestone.NANA -> R.string.gate_ordinal_2
     Milestone.TSUKI -> R.string.gate_ordinal_3
@@ -118,7 +120,7 @@ fun GateK(milestone: Milestone, walks: Int, streak: Int = 0, date: java.time.Loc
                 .padding(start = IwtDimens.screenPadding, end = IwtDimens.screenPadding, top = 28.dp, bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(stringResource(R.string.gate_caps), style = IwtTheme.styles.capsLabel.copy(letterSpacing = 3.sp, color = c.muted))
+            Text(stringResource(R.string.gate_caps), style = IwtTheme.styles.capsLabel.copy(letterSpacing = iwtSpacing(3.sp), color = c.muted))
             Spacer(Modifier.height(4.dp))
             // 300 x 300: rising sun behind the gate, gate, then the path of gate dots
             Box(Modifier.size(300.dp)) {
@@ -146,7 +148,7 @@ fun GateK(milestone: Milestone, walks: Int, streak: Int = 0, date: java.time.Loc
                     Modifier.size(64.dp).scale(1f + 0.7f * (1f - t)).rotate(-8f - 6f * (1f - t)).alpha(t)
                         .background(c.red, androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).clearAndSetSemantics { },
                     contentAlignment = Alignment.Center,
-                ) { Text(milestone.seal, style = TextStyle(fontFamily = IwtSerif, fontSize = if (milestone.seal.length > 1) 28.sp else 36.sp, color = c.onRed)) }
+                ) { Text(milestone.seal, style = TextStyle(fontFamily = IwtSerifJp, fontSize = if (milestone.seal.length > 1) 28.sp else 36.sp, color = c.onRed)) }
                 Column {
                     Text(stringResource(titleRes(milestone)), style = TextStyle(fontFamily = IwtSerif, fontWeight = FontWeight.Medium, fontSize = 26.sp, lineHeight = 32.sp, color = c.ink))
                     Text(stringResource(meaningRes(milestone)), style = TextStyle(fontFamily = IwtSans, fontSize = 14.sp, color = c.muted))
@@ -159,7 +161,7 @@ fun GateK(milestone: Milestone, walks: Int, streak: Int = 0, date: java.time.Loc
             )
             if (next != null) {
                 Spacer(Modifier.height(10.dp))
-                Text(stringResource(R.string.gate_next_jp), style = TextStyle(fontFamily = IwtSerif, fontSize = 17.sp, color = c.ink))
+                Text(stringResource(R.string.gate_next_jp), style = TextStyle(fontFamily = IwtSerifJp, fontSize = 17.sp, color = c.ink))
                 Text(stringResource(R.string.gate_next_romaji), style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, color = c.muted))
                 Spacer(Modifier.height(14.dp))
                 Hairline()
@@ -184,13 +186,13 @@ fun GateK(milestone: Milestone, walks: Int, streak: Int = 0, date: java.time.Loc
                     .border(1.5.dp, c.ink, IwtCorners.button)
                     .clickable(role = Role.Button, onClick = { shareGateCard(context, c, milestone, date) }),
                 contentAlignment = Alignment.Center,
-            ) { Text(stringResource(R.string.finish_share), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, letterSpacing = 1.sp, color = c.ink)) }
+            ) { Text(stringResource(R.string.finish_share), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, letterSpacing = iwtSpacing(1.sp), color = c.ink)) }
             Spacer(Modifier.height(12.dp))
             Box(
                 Modifier.fillMaxWidth().height(56.dp).clip(IwtCorners.button).background(c.cta)
                     .clickable(role = Role.Button, onClick = onContinue),
                 contentAlignment = Alignment.Center,
-            ) { Text(stringResource(R.string.gate_continue), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, letterSpacing = 1.sp, color = c.onCta)) }
+            ) { Text(stringResource(R.string.gate_continue), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, letterSpacing = iwtSpacing(1.sp), color = c.onCta)) }
         }
     }
 }

@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">IWT - Interval Walking Training</string>
 
-    <!-- Walk cues (spoken + notification). 3.1: translated in M4. -->
+    <!-- Walk cues (spoken + notification). -->
     <string name="cue_started">Walk started. %1$s.</string>
     <string name="cue_warm_up">Start warm up</string>
     <string name="cue_slow">Start slow walk</string>
@@ -135,6 +135,16 @@
         <item quantity="other">%1$d minutes of Japanese walking today</item>
     </plurals>
     <string name="finish_card_day">IWT · DAY %1$d</string>
+    <plurals name="share_card_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="share_card_rounds">
+        <item quantity="one">%1$d round</item>
+        <item quantity="other">%1$d rounds</item>
+    </plurals>
+    <string name="share_card_streak">%1$d DAYS IN A ROW</string>
+    <string name="share_card_footer">IWT · Japanese Walking Timer</string>
     <string name="finish_share">Share</string>
     <string name="finish_done">Done</string>
 
@@ -181,6 +191,7 @@
     <string name="gate_why_3">Researchers at Shinshu University in Japan (Nose and team) followed people doing interval walking at least 4 times a week for about 5 months. They saw better fitness and lower blood pressure. A full month means your habit is real.</string>
     <string name="gate_why_4">Fifty walks is a lot of time on your feet. Regular walking is good for your heart, your legs and your mood.</string>
     <string name="gate_why_5">One hundred walks means walking is part of your life. Gains in fitness build up slowly, and steady walking over many months is how they come.</string>
+    <string name="gate_share_line">I walked through my %1$s gate</string>
     <string name="gate_got_it">Got it</string>
 
     <!-- History (K) -->
@@ -258,6 +269,11 @@
     <string name="settings_pro_title">Pro themes are coming soon</string>
     <string name="settings_pro_body">Urushi and Sakura will arrive with IWT Pro. Washi stays free.</string>
     <string name="settings_ok">OK</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">System default</string>
+    <string name="settings_voice_missing">Voice for this language not installed — using English</string>
+    <string name="settings_voice_install">Install voice</string>
     <string name="settings_version">Version</string>
     <string name="settings_privacy">Privacy</string>
     <string name="settings_privacy_sub">No personal information is collected or shared. Your walks stay on this phone.</string>

@@ -1,5 +1,6 @@
 package com.tatav.iwt.ui.k
 
+import com.tatav.iwt.ui.theme.iwtSpacing
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -171,7 +172,7 @@ fun WalkKContent(
 }
 
 private fun buttonText(color: Color) =
-    TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, letterSpacing = 1.sp, color = color)
+    TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, letterSpacing = iwtSpacing(1.sp), color = color)
 
 @Composable
 private fun phaseWord(kind: PhaseKind) = stringResource(when (kind) {
@@ -258,7 +259,7 @@ private fun PhaseTitle(state: WalkKState, p: PhaseColors) {
         }
         Text(
             romaji,
-            style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, letterSpacing = 1.sp, color = p.text.copy(alpha = 0.8f)),
+            style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, letterSpacing = iwtSpacing(1.sp), color = p.text.copy(alpha = 0.8f)),
             modifier = Modifier.clearAndSetSemantics { },
         )
     }
@@ -310,7 +311,7 @@ private fun Ring(state: WalkKState, p: PhaseColors, ringSize: Dp) {
             )
             Text(
                 sub,
-                style = TextStyle(fontFamily = IwtSans, fontSize = 14.sp, letterSpacing = 1.sp, color = p.text.copy(alpha = 0.85f)),
+                style = TextStyle(fontFamily = IwtSans, fontSize = 14.sp, letterSpacing = iwtSpacing(1.sp), color = p.text.copy(alpha = 0.85f)),
                 modifier = Modifier.padding(top = 10.dp),
             )
         }

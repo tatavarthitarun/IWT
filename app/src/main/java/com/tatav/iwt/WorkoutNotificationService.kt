@@ -19,6 +19,7 @@ import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.tatav.iwt.i18n.AppLanguage
 import com.tatav.iwt.workout.Cue
 import com.tatav.iwt.workout.EngineState
 import com.tatav.iwt.workout.EngineStatus
@@ -32,6 +33,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.Locale
 import android.media.AudioManager as SystemAudioManager
 
 /**
@@ -54,8 +56,12 @@ class WorkoutNotificationService : Service(), TextToSpeech.OnInitListener {
     private lateinit var haptics: HapticManager
     private val tones by lazy { AudioManager() }
     private var tts: TextToSpeech? = null
+    /** Strings for the notification: the app language. */
+    private lateinit var uiContext: Context
+    /** Strings for spoken cues: the language the voice can really speak (English when the voice is missing). */
+    private lateinit var cueContext: Context
     private var ttsReady = false
-    private var pendingSpeech: String? = null
+    private var pendingSpeech: (() -> String)? = null
     private var focusRequest: AudioFocusRequest? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var lastNotificationKey: Any? = null
@@ -88,6 +94,10 @@ class WorkoutNotificationService : Service(), TextToSpeech.OnInitListener {
     override fun onCreate() {
         super.onCreate()
         haptics = HapticManager(this)
+        val language = AppLanguage.effective(this)
+        val appLocale = if (language == AppLanguage.ENGLISH) Locale.US else Locale.forLanguageTag(language.tag)
+        uiContext = AppLanguage.localizedContext(this, appLocale)
+        cueContext = uiContext // until the voice engine tells us what it can speak
         createChannel()
         tts = TextToSpeech(this, this)
     }
@@ -151,29 +161,29 @@ class WorkoutNotificationService : Service(), TextToSpeech.OnInitListener {
             is Cue.Started -> {
                 tones.playStartSound()
                 if (buzz) haptics.start()
-                if (voice) speak(getString(R.string.cue_started, phaseName(cue.phase?.kind ?: PhaseKind.SLOW)))
+                if (voice) speak { cueContext.getString(R.string.cue_started, phaseName(cueContext, cue.phase?.kind ?: PhaseKind.SLOW)) }
             }
             is Cue.PhaseChanged -> {
                 tones.playTransitionSound()
                 if (buzz) haptics.phase(cue.phase.kind)
-                if (voice) speak(getString(announcement(cue.phase.kind)))
+                if (voice) speak { cueContext.getString(announcement(cue.phase.kind)) }
             }
             is Cue.Paused -> {
                 if (buzz) haptics.once()
-                if (voice) speak(getString(R.string.cue_paused))
+                if (voice) speak { cueContext.getString(R.string.cue_paused) }
             }
             is Cue.Resumed -> {
                 if (buzz) haptics.once()
-                if (voice) speak(getString(R.string.cue_resumed))
+                if (voice) speak { cueContext.getString(R.string.cue_resumed) }
             }
             is Cue.Finished -> {
                 tones.playStartSound()
                 if (buzz) haptics.finish()
-                if (voice) speak(getString(R.string.cue_finished))
+                if (voice) speak { cueContext.getString(R.string.cue_finished) }
             }
             is Cue.Stopped -> {
                 if (buzz) haptics.once()
-                if (voice) speak(getString(R.string.cue_stopped))
+                if (voice) speak { cueContext.getString(R.string.cue_stopped) }
             }
         }
     }
@@ -188,6 +198,10 @@ class WorkoutNotificationService : Service(), TextToSpeech.OnInitListener {
             return
         }
         t.setAudioAttributes(speechAttributes())
+        // Speak in the app language only if the phone has that voice; otherwise English text with an English voice.
+        val choice = AppLanguage.chooseVoice(t, AppLanguage.effective(this))
+        cueContext = if (choice.missing) AppLanguage.localizedContext(this, choice.locale) else uiContext
+        Log.i(AppLanguage.LOG_TAG, "walk voice: ${choice.locale.toLanguageTag()} missing=${choice.missing}")
         t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
             override fun onDone(utteranceId: String?) = abandonFocus()
@@ -200,12 +214,13 @@ class WorkoutNotificationService : Service(), TextToSpeech.OnInitListener {
         pendingSpeech?.let { pendingSpeech = null; speak(it) }
     }
 
-    private fun speak(text: String) {
+    /** [text] is built when it is spoken, so it always uses the language of the voice that was chosen. */
+    private fun speak(text: () -> String) {
         val t = tts
         if (t == null || !ttsReady) { pendingSpeech = text; return }
         requestFocus()
         // FLUSH: a new phase must be said on time, not after an old sentence.
-        t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "cue-${SystemClock.elapsedRealtime()}")
+        t.speak(text(), TextToSpeech.QUEUE_FLUSH, null, "cue-${SystemClock.elapsedRealtime()}")
     }
 
     private fun speechAttributes(): AudioAttributes = AudioAttributes.Builder()
@@ -284,9 +299,9 @@ class WorkoutNotificationService : Service(), TextToSpeech.OnInitListener {
         val nm = notificationManager()
         nm.deleteNotificationChannel(OLD_CHANNEL_ID)
         val channel = NotificationChannel(
-            CHANNEL_ID, getString(R.string.notif_channel_name), NotificationManager.IMPORTANCE_LOW,
+            CHANNEL_ID, uiContext.getString(R.string.notif_channel_name), NotificationManager.IMPORTANCE_LOW,
         ).apply {
-            description = getString(R.string.notif_channel_desc)
+            description = uiContext.getString(R.string.notif_channel_desc)
             setShowBadge(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             enableVibration(false)
@@ -302,12 +317,12 @@ class WorkoutNotificationService : Service(), TextToSpeech.OnInitListener {
             this, 0, openApp, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val phase = s.phase
-        val title = phase?.let { phaseName(it.kind) } ?: getString(R.string.app_name)
+        val title = phase?.let { phaseName(uiContext, it.kind) } ?: uiContext.getString(R.string.app_name)
         val next = s.phases.getOrNull(s.phaseIndex + 1)
         val detail = listOfNotNull(
-            s.round?.let { getString(R.string.notif_round, it, s.totalRounds) },
-            next?.let { getString(R.string.notif_next, phaseName(it.kind).lowercase()) }
-                ?: if (phase != null) getString(R.string.notif_last_phase) else null,
+            s.round?.let { uiContext.getString(R.string.notif_round, it, s.totalRounds) },
+            next?.let { uiContext.getString(R.string.notif_next, phaseName(uiContext, it.kind).lowercase(uiContext.resources.configuration.locales[0])) }
+                ?: if (phase != null) uiContext.getString(R.string.notif_last_phase) else null,
         ).joinToString(" · ")
 
         val b = NotificationCompat.Builder(this, CHANNEL_ID)
@@ -323,9 +338,9 @@ class WorkoutNotificationService : Service(), TextToSpeech.OnInitListener {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
 
         if (s.status == EngineStatus.PAUSED) {
-            b.setContentText(getString(R.string.notif_paused, formatMs(s.phaseRemainingMs)))
+            b.setContentText(uiContext.getString(R.string.notif_paused, formatMs(s.phaseRemainingMs)))
                 .setShowWhen(false)
-                .addAction(0, getString(R.string.notif_resume), serviceIntent(ACTION_RESUME, 1))
+                .addAction(0, uiContext.getString(R.string.notif_resume), serviceIntent(ACTION_RESUME, 1))
         } else {
             // Live countdown of this phase, drawn by the system; no per-second updates needed.
             b.setContentText(detail)
@@ -333,9 +348,9 @@ class WorkoutNotificationService : Service(), TextToSpeech.OnInitListener {
                 .setChronometerCountDown(true)
                 .setShowWhen(true)
                 .setWhen(System.currentTimeMillis() + s.phaseRemainingMs)
-                .addAction(0, getString(R.string.notif_pause), serviceIntent(ACTION_PAUSE, 1))
+                .addAction(0, uiContext.getString(R.string.notif_pause), serviceIntent(ACTION_PAUSE, 1))
         }
-        b.addAction(0, getString(R.string.notif_stop), serviceIntent(ACTION_STOP, 2))
+        b.addAction(0, uiContext.getString(R.string.notif_stop), serviceIntent(ACTION_STOP, 2))
         return b.build()
     }
 
@@ -345,7 +360,7 @@ class WorkoutNotificationService : Service(), TextToSpeech.OnInitListener {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    private fun phaseName(kind: PhaseKind): String = getString(
+    private fun phaseName(ctx: Context, kind: PhaseKind): String = ctx.getString(
         when (kind) {
             PhaseKind.WARM_UP -> R.string.phase_warm_up
             PhaseKind.SLOW -> R.string.phase_slow

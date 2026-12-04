@@ -1,5 +1,7 @@
 package com.tatav.iwt.ui.k
 
+import com.tatav.iwt.ui.theme.iwtSpacing
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
@@ -171,7 +173,7 @@ fun HistoryKContent(
                 groups.forEach { (month, items) ->
                     item(key = "m-$month") {
                         Text(
-                            month.atDay(1).format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault())),
+                            month.atDay(1).format(DateTimeFormatter.ofPattern("LLLL yyyy", LocalConfiguration.current.locales[0])),
                             style = TextStyle(fontFamily = IwtSerif, fontWeight = FontWeight.Medium, fontSize = 18.sp, color = c.ink),
                             modifier = Modifier.padding(horizontal = IwtDimens.screenPadding).padding(top = 4.dp, bottom = 4.dp)
                                 .semantics { heading() },
@@ -272,7 +274,7 @@ private fun Stat(value: String, label: String, modifier: Modifier, first: Boolea
         if (!first) Box(Modifier.fillMaxHeight().width(1.dp).background(c.line))
         Column(Modifier.padding(start = if (first) 0.dp else 14.dp)) {
             Text(value, style = IwtTheme.styles.statNumber.copy(color = valueColor))
-            Text(label.uppercase(), style = TextStyle(fontFamily = IwtSans, fontSize = 12.sp, letterSpacing = 1.sp, color = c.muted))
+            Text(label.uppercase(), style = TextStyle(fontFamily = IwtSans, fontSize = 12.sp, letterSpacing = iwtSpacing(1.sp), color = c.muted))
         }
     }
 }
@@ -280,12 +282,13 @@ private fun Stat(value: String, label: String, modifier: Modifier, first: Boolea
 @Composable
 private fun MonthCalendar(month: YearMonth, today: LocalDate, dates: Set<LocalDate>) {
     val c = IwtTheme.colors
+    val locale = LocalConfiguration.current.locales[0]
     val cells = remember(month) { monthCells(month) }
     val walkedDays = dates.count { YearMonth.from(it) == month }
     Column {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
             Text(
-                month.month.getDisplayName(DayStyle.FULL, Locale.getDefault()),
+                month.month.getDisplayName(DayStyle.FULL, locale),
                 style = TextStyle(fontFamily = IwtSerif, fontWeight = FontWeight.Medium, fontSize = 18.sp, color = c.ink),
             )
             Text(
@@ -419,14 +422,15 @@ private fun EmptyState() {
 @Composable
 private fun WalkRow(w: HistoryWalk, today: LocalDate, onShare: () -> Unit, onDelete: () -> Unit) {
     val c = IwtTheme.colors
+    val locale = LocalConfiguration.current.locales[0]
     val date = w.at.toLocalDate()
     val day = when {
         date == today -> stringResource(R.string.history_today)
         date == today.minusDays(1) -> stringResource(R.string.history_yesterday)
-        date.isAfter(today.minusDays(7)) -> date.dayOfWeek.getDisplayName(DayStyle.FULL, Locale.getDefault())
-        else -> date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+        date.isAfter(today.minusDays(7)) -> date.dayOfWeek.getDisplayName(DayStyle.FULL, locale)
+        else -> date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
     }
-    val time = w.at.toLocalTime().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+    val time = w.at.toLocalTime().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale))
     val state = stringResource(if (w.completed) R.string.history_walk_finished else R.string.history_walk_stopped)
     val detail = when {
         w.rounds == 1 -> stringResource(R.string.history_walk_detail_one_round, w.minutes, state)

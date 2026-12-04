@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.IWT" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.IWT" parent="Theme.AppCompat.Light.NoActionBar">
         <!-- Washi background so there is no white flash before the splash -->
         <item name="android:windowBackground">@color/iwt_washi_bg</item>
     </style>

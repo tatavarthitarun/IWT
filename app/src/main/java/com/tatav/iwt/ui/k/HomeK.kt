@@ -1,5 +1,7 @@
 package com.tatav.iwt.ui.k
 
+import com.tatav.iwt.ui.theme.iwtSpacing
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -144,7 +146,8 @@ private fun Header(state: HomeKState, onShowHistory: () -> Unit, onShowSettings:
         DayPeriod.AFTERNOON -> R.string.home_greeting_afternoon_jp
         DayPeriod.EVENING -> R.string.home_greeting_evening_jp
     })
-    val weekday = state.today.dayOfWeek.getDisplayName(DayStyle.FULL, Locale.getDefault())
+    val locale = LocalConfiguration.current.locales[0]
+    val weekday = state.today.dayOfWeek.getDisplayName(DayStyle.FULL, locale)
     val sub = if (state.streak > 0) stringResource(R.string.home_sub_streak, weekday, state.streak) else weekday
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -193,7 +196,7 @@ private fun MinutesRing(minutes: Int) {
             Text(minutes.toString(), style = IwtTheme.styles.homeMinutes.copy(color = c.ink))
             Text(
                 stringResource(R.string.home_minutes_label).uppercase(),
-                style = IwtTheme.styles.capsLabel.copy(fontSize = 13.sp, letterSpacing = 3.sp, color = c.muted),
+                style = IwtTheme.styles.capsLabel.copy(fontSize = 13.sp, letterSpacing = iwtSpacing(3.sp), color = c.muted),
                 modifier = Modifier.padding(top = 6.dp),
             )
         }
@@ -285,7 +288,7 @@ private fun StartButton(onClick: () -> Unit) {
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(stringResource(R.string.home_start_walk), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, letterSpacing = 1.sp, color = c.onRed))
+        Text(stringResource(R.string.home_start_walk), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, letterSpacing = iwtSpacing(1.sp), color = c.onRed))
     }
 }
 
@@ -293,6 +296,7 @@ private fun StartButton(onClick: () -> Unit) {
 private fun WeekSection(state: HomeKState) {
     val c = IwtTheme.colors
     val dots = remember(state.walkDates, state.today) { weekDotsFor(state.walkDates, state.today) }
+    val locale = LocalConfiguration.current.locales[0]
     val todayIndex = state.today.dayOfWeek.value - 1
     val monday = state.today.minusDays(todayIndex.toLong())
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -303,7 +307,7 @@ private fun WeekSection(state: HomeKState) {
         Row(Modifier.fillMaxWidth()) {
             dots.forEachIndexed { i, walked ->
                 val day = monday.plusDays(i.toLong())
-                val fullName = day.dayOfWeek.getDisplayName(DayStyle.FULL, Locale.getDefault())
+                val fullName = day.dayOfWeek.getDisplayName(DayStyle.FULL, locale)
                 val desc = stringResource(if (walked) R.string.home_day_walked else R.string.home_day_not_walked, fullName)
                 Column(
                     Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = desc },
@@ -322,7 +326,7 @@ private fun WeekSection(state: HomeKState) {
                             .border(if (isToday) 2.dp else 1.dp, ring, CircleShape),
                     )
                     Text(
-                        day.dayOfWeek.getDisplayName(DayStyle.NARROW, Locale.getDefault()),
+                        day.dayOfWeek.getDisplayName(DayStyle.NARROW, locale),
                         style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, color = c.muted, textAlign = TextAlign.Center),
                     )
                 }
@@ -352,7 +356,7 @@ private fun StatCell(value: String, label: String, modifier: Modifier, first: Bo
         if (!first) Box(Modifier.fillMaxHeight().width(1.dp).background(c.line))
         Column(Modifier.padding(start = if (first) 0.dp else 14.dp)) {
             Text(value, style = IwtTheme.styles.statNumber.copy(color = c.ink))
-            Text(label.uppercase(), style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, letterSpacing = 1.sp, color = c.muted))
+            Text(label.uppercase(), style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, letterSpacing = iwtSpacing(1.sp), color = c.muted))
         }
     }
 }

@@ -11,6 +11,7 @@ import android.graphics.Typeface
 import android.util.Log
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.FileProvider
+import com.tatav.iwt.R
 import com.tatav.iwt.ui.theme.IwtColors
 import java.io.File
 import java.time.LocalDate
@@ -27,7 +28,11 @@ const val SHARE_CARD_H = 1350
 fun shareCardShowsStreak(streak: Int): Boolean = streak > 1
 
 /** Draws the design-K share card (1080 x 1350) with the given theme colours. */
-fun renderShareCard(c: IwtColors, data: ShareCardData): Bitmap {
+fun renderShareCard(context: Context, c: IwtColors, data: ShareCardData): Bitmap {
+    val res = context.resources
+    val locale = res.configuration.locales[0]
+    // Letter spacing only suits Latin text; it pulls Hindi and Telugu letters apart.
+    val spaced = locale.language !in setOf("hi", "te")
     val bmp = Bitmap.createBitmap(SHARE_CARD_W, SHARE_CARD_H, Bitmap.Config.ARGB_8888)
     val cv = Canvas(bmp)
     val w = SHARE_CARD_W.toFloat()
@@ -76,15 +81,17 @@ fun renderShareCard(c: IwtColors, data: ShareCardData): Bitmap {
 
     // minutes + rounds
     val big = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink; typeface = serif; textSize = 64f }
-    cv.drawText("${data.minutes} minutes · ${data.rounds} rounds", 110f, 1085f, big)
+    val summary = res.getQuantityString(R.plurals.share_card_minutes, data.minutes, data.minutes) + " · " +
+        res.getQuantityString(R.plurals.share_card_rounds, data.rounds, data.rounds)
+    drawFittedLeft(cv, summary, 110f, 1085f, w - 110f - 200f, big)
 
     // date (+ streak when longer than one day)
-    val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = muted; typeface = serif; textSize = 40f; letterSpacing = 0.05f }
-    val dateText = data.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+    val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = muted; typeface = serif; textSize = 40f; letterSpacing = if (spaced) 0.05f else 0f }
+    val dateText = data.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
     cv.drawText(dateText, 110f, 1150f, small)
     if (shareCardShowsStreak(data.streak)) {
-        val streak = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.gold.toArgb(); typeface = serif; textSize = 40f; letterSpacing = 0.05f }
-        cv.drawText("${data.streak} DAYS IN A ROW", 110f, 1205f, streak)
+        val streak = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.gold.toArgb(); typeface = serif; textSize = 40f; letterSpacing = if (spaced) 0.05f else 0f }
+        drawFittedLeft(cv, res.getString(R.string.share_card_streak, data.streak), 110f, 1205f, w - 110f - 200f, streak)
     }
 
     // 歩 seal, bottom right
@@ -99,14 +106,14 @@ fun renderShareCard(c: IwtColors, data: ShareCardData): Bitmap {
     cv.restore()
 
     // footer
-    val footer = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = muted; typeface = serif; textSize = 32f; textAlign = Paint.Align.CENTER; letterSpacing = 0.06f }
-    cv.drawText("IWT · Japanese Walking Timer", w / 2f, h - 90f, footer)
+    val footer = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = muted; typeface = serif; textSize = 32f; textAlign = Paint.Align.CENTER; letterSpacing = if (spaced) 0.06f else 0f }
+    drawFitted(cv, res.getString(R.string.share_card_footer), w / 2f, h - 90f, w - 200f, footer)
     return bmp
 }
 
 /** Renders the card, writes it to the cache (FileProvider path "shared_images") and opens the share sheet. */
 fun shareFinishCard(context: Context, colors: IwtColors, data: ShareCardData) {
-    shareBitmapPng(context, "iwt_walk_share.png", "FinishShare") { renderShareCard(colors, data) }
+    shareBitmapPng(context, "iwt_walk_share.png", "FinishShare") { renderShareCard(context, colors, data) }
 }
 
 /** Shared by the finish and gate cards: render, save as PNG in the cache, open the system share sheet. */
@@ -125,4 +132,11 @@ fun shareBitmapPng(context: Context, fileName: String, logTag: String, render: (
     } catch (e: Exception) {
         Log.e(logTag, "Could not share the card", e)
     }
+}
+
+/** Draws one line of text from the left edge, shrinking it so it never runs wider than maxWidth. */
+internal fun drawFittedLeft(cv: Canvas, text: String, x: Float, y: Float, maxWidth: Float, paint: Paint) {
+    val width = paint.measureText(text)
+    if (width > maxWidth) paint.textSize = paint.textSize * maxWidth / width
+    cv.drawText(text, x, y, paint)
 }

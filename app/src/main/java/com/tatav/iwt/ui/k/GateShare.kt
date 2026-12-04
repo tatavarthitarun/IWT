@@ -8,6 +8,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.compose.ui.graphics.toArgb
+import com.tatav.iwt.R
 import com.tatav.iwt.ui.theme.IwtColors
 import com.tatav.iwt.ui.theme.IwtThemeName
 import java.time.LocalDate
@@ -15,7 +16,10 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 /** Draws the torii gate share card (1080 x 1350). No names, no location, nothing personal. */
-fun renderGateShareCard(c: IwtColors, milestone: Milestone, date: LocalDate): Bitmap {
+fun renderGateShareCard(context: Context, c: IwtColors, milestone: Milestone, date: LocalDate): Bitmap {
+    val res = context.resources
+    val locale = res.configuration.locales[0]
+    val spaced = locale.language !in setOf("hi", "te") // letter spacing breaks up Hindi and Telugu letters
     val bmp = Bitmap.createBitmap(SHARE_CARD_W, SHARE_CARD_H, Bitmap.Config.ARGB_8888)
     val cv = Canvas(bmp)
     val w = SHARE_CARD_W.toFloat()
@@ -32,9 +36,9 @@ fun renderGateShareCard(c: IwtColors, milestone: Milestone, date: LocalDate): Bi
     })
 
     val caps = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = c.muted.toArgb(); typeface = serif; textSize = 34f; letterSpacing = 0.3f; textAlign = Paint.Align.CENTER
+        color = c.muted.toArgb(); typeface = serif; textSize = 34f; letterSpacing = if (spaced) 0.3f else 0f; textAlign = Paint.Align.CENTER
     }
-    cv.drawText("GATE CROSSED", w / 2f, 150f, caps)
+    drawFitted(cv, res.getString(R.string.gate_caps), w / 2f, 150f, w - 200f, caps)
 
     // rising sun behind the gate, then the gate (260 x 220 design box scaled to 640 x 542)
     val gx = (w - 640f) / 2f
@@ -72,18 +76,18 @@ fun renderGateShareCard(c: IwtColors, milestone: Milestone, date: LocalDate): Bi
 
     // romaji + meaning, line, date
     val y0 = seal.bottom + 85f
-    cv.drawText(gateShareMeaning(milestone), w / 2f, y0, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    drawFitted(cv, res.getString(meaningRes(milestone)), w / 2f, y0, w - 200f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = c.ink.toArgb(); typeface = serif; textSize = 58f; textAlign = Paint.Align.CENTER
     })
-    cv.drawText(gateShareLine(milestone), w / 2f, y0 + 62f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    drawFitted(cv, res.getString(R.string.gate_share_line, res.getString(ordinalRes(milestone))), w / 2f, y0 + 62f, w - 160f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = c.muted.toArgb(); typeface = serif; textSize = 42f; textAlign = Paint.Align.CENTER
     })
     cv.drawLine(w / 2f - 90f, y0 + 100f, w / 2f + 90f, y0 + 100f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = accentLine; strokeWidth = 2f
     })
-    drawFitted(cv, date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)), w / 2f, y0 + 152f, w - 360f,
+    drawFitted(cv, date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)), w / 2f, y0 + 152f, w - 360f,
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = c.muted.toArgb(); typeface = serif; textSize = 38f; letterSpacing = 0.05f; textAlign = Paint.Align.CENTER
+            color = c.muted.toArgb(); typeface = serif; textSize = 38f; letterSpacing = if (spaced) 0.05f else 0f; textAlign = Paint.Align.CENTER
         })
 
     // three small petals
@@ -104,14 +108,14 @@ fun renderGateShareCard(c: IwtColors, milestone: Milestone, date: LocalDate): Bi
         color = c.onRed.toArgb(); typeface = serif; textSize = 56f; textAlign = Paint.Align.CENTER
     })
     cv.restore()
-    drawFitted(cv, "IWT · Japanese Walking Timer", w / 2f, h - 90f, w - 200f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = c.muted.toArgb(); typeface = serif; textSize = 32f; textAlign = Paint.Align.CENTER; letterSpacing = 0.06f
+    drawFitted(cv, res.getString(R.string.share_card_footer), w / 2f, h - 90f, w - 200f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = c.muted.toArgb(); typeface = serif; textSize = 32f; textAlign = Paint.Align.CENTER; letterSpacing = if (spaced) 0.06f else 0f
     })
     return bmp
 }
 
 /** Draws one line of text, shrinking it so it never runs wider than maxWidth. */
-private fun drawFitted(cv: Canvas, text: String, x: Float, y: Float, maxWidth: Float, paint: Paint) {
+internal fun drawFitted(cv: Canvas, text: String, x: Float, y: Float, maxWidth: Float, paint: Paint) {
     val width = paint.measureText(text)
     if (width > maxWidth) paint.textSize = paint.textSize * maxWidth / width
     cv.drawText(text, x, y, paint)
@@ -136,5 +140,5 @@ private fun drawToriiShape(cv: Canvas, paint: Paint) {
 }
 
 fun shareGateCard(context: Context, colors: IwtColors, milestone: Milestone, date: LocalDate = LocalDate.now()) {
-    shareBitmapPng(context, "iwt_gate_share.png", "GateShare") { renderGateShareCard(colors, milestone, date) }
+    shareBitmapPng(context, "iwt_gate_share.png", "GateShare") { renderGateShareCard(context, colors, milestone, date) }
 }

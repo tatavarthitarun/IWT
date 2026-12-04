@@ -1,5 +1,6 @@
 package com.tatav.iwt.ui.k
 
+import com.tatav.iwt.ui.theme.iwtSpacing
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -56,6 +57,7 @@ import com.tatav.iwt.ui.theme.IwtCorners
 import com.tatav.iwt.ui.theme.IwtDimens
 import com.tatav.iwt.ui.theme.IwtSans
 import com.tatav.iwt.ui.theme.IwtSerif
+import com.tatav.iwt.ui.theme.IwtSerifJp
 import com.tatav.iwt.ui.theme.IwtTheme
 import com.tatav.iwt.ui.theme.IwtThemeName
 
@@ -111,11 +113,11 @@ fun FinishKContent(state: FinishKState, onShare: () -> Unit, onDone: () -> Unit)
                     .background(c.red, androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
                     .clearAndSetSemantics { },
                 contentAlignment = Alignment.Center,
-            ) { Text("完", style = TextStyle(fontFamily = IwtSerif, fontSize = 52.sp, color = c.onRed)) }
+            ) { Text("完", style = TextStyle(fontFamily = IwtSerifJp, fontSize = 52.sp, color = c.onRed)) }
             Spacer(Modifier.height(14.dp))
             Text(stringResource(R.string.finish_kan), style = IwtTheme.styles.capsLabel.copy(color = c.muted))
             Spacer(Modifier.height(22.dp))
-            Text(stringResource(R.string.finish_title), style = TextStyle(fontFamily = IwtSerif, fontWeight = FontWeight.Medium, fontSize = 30.sp, color = c.ink))
+            Text(stringResource(R.string.finish_title), style = TextStyle(fontFamily = IwtSerifJp, fontWeight = FontWeight.Medium, fontSize = 30.sp, color = c.ink))
             Spacer(Modifier.height(4.dp))
             Text(stringResource(R.string.finish_romaji), style = TextStyle(fontFamily = IwtSans, fontSize = 14.sp, color = c.muted))
             Spacer(Modifier.height(22.dp))
@@ -127,13 +129,13 @@ fun FinishKContent(state: FinishKState, onShare: () -> Unit, onDone: () -> Unit)
                 Modifier.fillMaxWidth().height(IwtDimens.secondaryButtonHeight).clip(IwtCorners.button)
                     .border(1.5.dp, c.ink, IwtCorners.button).clickable(role = Role.Button, onClick = onShare),
                 contentAlignment = Alignment.Center,
-            ) { Text(stringResource(R.string.finish_share), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, letterSpacing = 1.sp, color = c.ink)) }
+            ) { Text(stringResource(R.string.finish_share), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, letterSpacing = iwtSpacing(1.sp), color = c.ink)) }
             Spacer(Modifier.height(24.dp).weight(1f, fill = false))
             Box(
                 Modifier.fillMaxWidth().height(IwtDimens.primaryButtonHeight).clip(IwtCorners.button)
                     .background(c.cta).clickable(role = Role.Button, onClick = onDone),
                 contentAlignment = Alignment.Center,
-            ) { Text(stringResource(R.string.finish_done), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, letterSpacing = 1.sp, color = c.onCta)) }
+            ) { Text(stringResource(R.string.finish_done), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, letterSpacing = iwtSpacing(1.sp), color = c.onCta)) }
         }
     }
 }
@@ -159,7 +161,7 @@ private fun Cell(value: String, label: String, valueColor: androidx.compose.ui.g
         if (!first) Box(Modifier.fillMaxHeight().width(1.dp).background(c.line))
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(value, style = TextStyle(fontFamily = IwtSerif, fontSize = 26.sp, color = valueColor))
-            Text(label.uppercase(), style = TextStyle(fontFamily = IwtSans, fontSize = 12.sp, letterSpacing = 1.sp, color = c.muted, textAlign = TextAlign.Center))
+            Text(label.uppercase(), style = TextStyle(fontFamily = IwtSans, fontSize = 12.sp, letterSpacing = iwtSpacing(1.sp), color = c.muted, textAlign = TextAlign.Center))
         }
     }
 }

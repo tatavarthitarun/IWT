@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Accessibility strings (TalkBack). See values/strings_accessibility.xml. -->
+<resources>
+    <string name="a11y_back">वापस</string>
+    <string name="a11y_settings">सेटिंग</string>
+    <string name="a11y_history">इतिहास</string>
+    <string name="a11y_information">जानकारी</string>
+    <string name="a11y_skip_onboarding">परिचय छोड़ें</string>
+    <string name="a11y_button_start">शुरू करें</string>
+    <string name="a11y_button_pause">रोकें</string>
+    <string name="a11y_button_resume">जारी रखें</string>
+    <string name="a11y_button_end">खत्म</string>
+    <string name="a11y_button_end_workout">सैर खत्म करें</string>
+    <string name="a11y_button_reset">रीसेट</string>
+    <string name="a11y_button_control">कंट्रोल</string>
+    <string name="a11y_button_quick_start">जल्दी शुरू करें</string>
+    <string name="a11y_expand">फैलाएं</string>
+    <string name="a11y_collapse">समेटें</string>
+    <string name="a11y_adjust_workout_duration">सैर का समय बदलें</string>
+    <string name="a11y_integrity_status">इंटीग्रिटी स्थिति</string>
+    <string name="a11y_completed">पूरा हुआ</string>
+    <string name="a11y_share_workout">सैर शेयर करें</string>
+    <string name="a11y_streak">लगातार दिन</string>
+    <string name="a11y_nav_history">इतिहास</string>
+    <string name="a11y_nav_workout">सैर</string>
+    <string name="a11y_nav_info">जानकारी</string>
+    <string name="a11y_widget_title">IWT सैर विजेट</string>
+    <string name="a11y_time_remaining">बाकी समय, %1$d मिनट %2$d सेकंड</string>
+    <string name="a11y_workout_progress">सैर की प्रगति, हिस्सा %1$d / %2$d। अगला: %3$s</string>
+</resources>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Accessibility strings (TalkBack). See values/strings_accessibility.xml. -->
+<resources>
+    <string name="a11y_back">వెనక్కి</string>
+    <string name="a11y_settings">సెట్టింగ్‌లు</string>
+    <string name="a11y_history">చరిత్ర</string>
+    <string name="a11y_information">సమాచారం</string>
+    <string name="a11y_skip_onboarding">పరిచయం వదిలేయండి</string>
+    <string name="a11y_button_start">మొదలుపెట్టండి</string>
+    <string name="a11y_button_pause">ఆపండి</string>
+    <string name="a11y_button_resume">కొనసాగించండి</string>
+    <string name="a11y_button_end">ముగించు</string>
+    <string name="a11y_button_end_workout">నడక ముగించండి</string>
+    <string name="a11y_button_reset">రీసెట్</string>
+    <string name="a11y_button_control">కంట్రోల్</string>
+    <string name="a11y_button_quick_start">త్వరగా మొదలుపెట్టండి</string>
+    <string name="a11y_expand">విస్తరించండి</string>
+    <string name="a11y_collapse">కుదించండి</string>
+    <string name="a11y_adjust_workout_duration">నడక సమయం మార్చండి</string>
+    <string name="a11y_integrity_status">ఇంటెగ్రిటీ స్థితి</string>
+    <string name="a11y_completed">పూర్తయింది</string>
+    <string name="a11y_share_workout">నడకను షేర్ చేయండి</string>
+    <string name="a11y_streak">వరుస రోజులు</string>
+    <string name="a11y_nav_history">చరిత్ర</string>
+    <string name="a11y_nav_workout">నడక</string>
+    <string name="a11y_nav_info">సమాచారం</string>
+    <string name="a11y_widget_title">IWT నడక విడ్జెట్</string>
+    <string name="a11y_time_remaining">మిగిలిన సమయం, %1$d నిమిషాలు %2$d సెకన్లు</string>
+    <string name="a11y_workout_progress">నడక పురోగతి, భాగం %1$d / %2$d. తర్వాత: %3$s</string>
+</resources>

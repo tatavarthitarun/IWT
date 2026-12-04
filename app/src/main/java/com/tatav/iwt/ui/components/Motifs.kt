@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tatav.iwt.ui.theme.IwtSerif
+import com.tatav.iwt.ui.theme.IwtSerifJp
 import com.tatav.iwt.ui.theme.IwtTheme
 
 /*
@@ -52,6 +53,50 @@ fun FujiLine(modifier: Modifier = Modifier, color: Color = IwtTheme.colors.ink) 
             }
             drawPath(snow, color, style = Stroke(width = 1f))
         }
+    }
+}
+
+/**
+ * Splash / hero scene, same proportions as the share card: Fuji spans ~78% of the width, peak height
+ * about 0.43 x its width, red sun (diameter ~0.31 x mountain width) behind and right of the peak,
+ * ground line across. Fills the given box; the ground line sits at the bottom edge.
+ * [sunProgress] 0..1 lets the caller animate the sun rising (read in the draw phase).
+ */
+@Composable
+fun FujiScene(
+    modifier: Modifier = Modifier,
+    sunProgress: () -> Float = { 1f },
+    ink: Color = IwtTheme.colors.ink,
+    sun: Color = IwtTheme.colors.red,
+) {
+    Canvas(modifier.clearAndSetSemantics { }) {
+        val w = size.width
+        val mw = w * (840f / 1080f)          // mountain width
+        val x0 = w * (120f / 1080f)
+        val stroke = w * (7f / 1080f)
+        val ground = size.height - stroke / 2f
+        val ux = mw / 260f                   // horizontal unit of the 260-wide Fuji shape
+        val uy = mw * (360f / 57f) / 840f    // vertical unit (steeper than FujiLine, as on the share card)
+        fun fx(x: Float) = x0 + x * ux
+        fun fy(y: Float) = ground - (60f - y) * uy
+        val p = sunProgress()
+        val r = mw * (130f / 840f)
+        val cx = x0 + (w * 0.70f - 120f * w / 1080f)
+        val cy = ground - mw * (290f / 840f) + (1f - p) * mw * 0.12f
+        drawCircle(sun, r, Offset(cx, cy), alpha = p)
+        val round = Stroke(width = stroke, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+        val outline = Path().apply {
+            moveTo(fx(0f), fy(60f)); lineTo(fx(120f), fy(8f))
+            quadraticTo(fx(130f), fy(3f), fx(140f), fy(8f)); lineTo(fx(260f), fy(60f))
+        }
+        drawPath(outline, ink, style = round)
+        val snow = Path().apply {
+            moveTo(fx(104f), fy(15f)); lineTo(fx(114f), fy(22f)); lineTo(fx(122f), fy(16f)); lineTo(fx(130f), fy(23f))
+            lineTo(fx(138f), fy(16f)); lineTo(fx(146f), fy(22f)); lineTo(fx(156f), fy(15f))
+        }
+        drawPath(snow, ink, style = round)
+        drawLine(ink, Offset(w * (80f / 1080f), ground), Offset(w - w * (80f / 1080f), ground),
+            strokeWidth = w * (4f / 1080f), cap = StrokeCap.Round)
     }
 }
 
@@ -122,7 +167,7 @@ fun Seal(
             .border(1.dp, border, RoundedCornerShape(6.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(kanji, style = TextStyle(fontFamily = IwtSerif, fontSize = (size.value * 0.5f).sp, color = textColor))
+        Text(kanji, style = TextStyle(fontFamily = IwtSerifJp, fontSize = (size.value * 0.5f).sp, color = textColor))
     }
 }
 

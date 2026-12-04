@@ -1,5 +1,6 @@
 package com.tatav.iwt.ui.k
 
+import com.tatav.iwt.ui.theme.iwtSpacing
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,17 +39,16 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tatav.iwt.R
-import com.tatav.iwt.ui.components.FujiLine
+import com.tatav.iwt.ui.components.FujiScene
 import com.tatav.iwt.ui.components.SakuraPetal
 import com.tatav.iwt.ui.components.Seal
-import com.tatav.iwt.ui.components.Sun
 import com.tatav.iwt.ui.theme.IWTTheme
 import com.tatav.iwt.ui.theme.IwtSans
 import com.tatav.iwt.ui.theme.IwtSerif
 import com.tatav.iwt.ui.theme.IwtThemeName
 import com.tatav.iwt.ui.theme.IwtTheme
 
-/** Splash, design K: red sun rises behind a Fuji line, app name, vertical 一歩ずつ, seal, up to 3 petals. */
+/** Splash, design K: red sun rises behind a large Fuji line scene (share-card proportions), app name, vertical 一歩ずつ, seal, up to 3 petals. */
 @Composable
 fun SplashK(modifier: Modifier = Modifier) {
     val c = IwtTheme.colors
@@ -65,20 +66,26 @@ fun SplashK(modifier: Modifier = Modifier) {
                 .forEach { (x, dur, ff) -> FallingPetal(x, dur, ff, height.value) }
         }
 
-        // Vertical 一歩ずつ + romaji, top right
-        VerticalCjk(
-            "一歩ずつ",
-            TextStyle(fontFamily = IwtSerif, fontSize = 18.sp, color = c.ink),
-            spacing = 8.dp,
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 96.dp, end = 30.dp),
-        )
-        Text(
-            stringResource(R.string.splash_ippo),
-            style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, letterSpacing = 2.sp, color = c.muted),
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 240.dp, end = 28.dp).rotatedClockwise(),
-        )
+        // Vertical 一歩ずつ with its translation stacked below in the same column, so the two can never touch
+        // whatever the script's line height is (Devanagari and Telugu make the kana column taller).
+        Column(
+            Modifier.align(Alignment.TopEnd).padding(top = 96.dp, end = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            VerticalCjk(
+                "一歩ずつ",
+                TextStyle(fontFamily = IwtSerif, fontSize = 18.sp, color = c.ink),
+                spacing = 8.dp,
+            )
+            Spacer(Modifier.height(28.dp))
+            Text(
+                stringResource(R.string.splash_ippo),
+                style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, letterSpacing = iwtSpacing(2.sp), color = c.muted),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.rotatedClockwise(),
+            )
+        }
 
         // Sun, mountain, hairline, name
         Column(
@@ -86,27 +93,19 @@ fun SplashK(modifier: Modifier = Modifier) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(Modifier.fillMaxWidth().height(172.dp)) {
-                Sun(
-                    132.dp,
-                    Modifier.align(Alignment.TopCenter).graphicsLayer {
-                        translationY = (1f - rise.value) * 40.dp.toPx()
-                        alpha = rise.value
-                    },
-                )
-                FujiLine(Modifier.align(Alignment.TopCenter).padding(top = 110.dp).size(260.dp, 62.dp))
-                Box(Modifier.align(Alignment.BottomCenter).padding(horizontal = 40.dp).fillMaxWidth().height(1.dp).background(c.ink))
+                FujiScene(Modifier.fillMaxSize(), sunProgress = { rise.value })
             }
             Text(
                 stringResource(R.string.splash_title),
                 style = TextStyle(
                     fontFamily = IwtSerif, fontWeight = FontWeight.Medium, fontSize = 40.sp,
-                    letterSpacing = 14.sp, color = c.ink, textAlign = TextAlign.Center,
+                    letterSpacing = iwtSpacing(14.sp), color = c.ink, textAlign = TextAlign.Center,
                 ),
                 modifier = Modifier.padding(top = 49.dp, start = 14.dp),
             )
             Text(
                 stringResource(R.string.splash_subtitle),
-                style = TextStyle(fontFamily = IwtSans, fontSize = 14.sp, letterSpacing = 3.sp, color = c.muted),
+                style = TextStyle(fontFamily = IwtSans, fontSize = 14.sp, letterSpacing = iwtSpacing(3.sp), color = c.muted),
                 modifier = Modifier.padding(top = 8.dp),
             )
         }

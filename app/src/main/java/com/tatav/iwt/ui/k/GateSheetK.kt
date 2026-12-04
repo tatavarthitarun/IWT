@@ -1,5 +1,6 @@
 package com.tatav.iwt.ui.k
 
+import com.tatav.iwt.ui.theme.iwtSpacing
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,6 +41,7 @@ import com.tatav.iwt.ui.theme.IwtCorners
 import com.tatav.iwt.ui.theme.IwtDimens
 import com.tatav.iwt.ui.theme.IwtSans
 import com.tatav.iwt.ui.theme.IwtSerif
+import com.tatav.iwt.ui.theme.IwtSerifJp
 import com.tatav.iwt.ui.theme.IwtTheme
 import com.tatav.iwt.ui.theme.IwtThemeName
 
@@ -76,7 +78,7 @@ fun LockedGateSheetContent(milestone: Milestone, unlock: GateUnlock, onGotIt: ()
             Box(
                 Modifier.size(64.dp).background(c.red, RoundedCornerShape(6.dp)),
                 contentAlignment = Alignment.Center,
-            ) { Text(milestone.seal, style = TextStyle(fontFamily = IwtSerif, fontSize = if (milestone.seal.length > 1) 28.sp else 36.sp, color = c.onRed)) }
+            ) { Text(milestone.seal, style = TextStyle(fontFamily = IwtSerifJp, fontSize = if (milestone.seal.length > 1) 28.sp else 36.sp, color = c.onRed)) }
             Column {
                 Text(
                     stringResource(titleRes(milestone)),
@@ -115,7 +117,7 @@ fun LockedGateSheetContent(milestone: Milestone, unlock: GateUnlock, onGotIt: ()
             Modifier.fillMaxWidth().height(56.dp).clip(IwtCorners.button).background(c.cta)
                 .clickable(role = Role.Button, onClick = onGotIt),
             contentAlignment = Alignment.Center,
-        ) { Text(stringResource(R.string.gate_got_it), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, letterSpacing = 1.sp, color = c.onCta)) }
+        ) { Text(stringResource(R.string.gate_got_it), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, letterSpacing = iwtSpacing(1.sp), color = c.onCta)) }
     }
 }
 
@@ -125,7 +127,7 @@ private fun SheetSection(title: String, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
         Text(
             title.uppercase(),
-            style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, letterSpacing = 1.sp, color = c.muted),
+            style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, letterSpacing = iwtSpacing(1.sp), color = c.muted),
             modifier = Modifier.padding(bottom = 4.dp).semantics { heading() },
         )
         content()

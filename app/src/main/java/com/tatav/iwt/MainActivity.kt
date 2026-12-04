@@ -7,7 +7,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
+import com.tatav.iwt.i18n.AppLanguage
+import com.tatav.iwt.ui.theme.IwtFontScript
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -222,12 +224,14 @@ suspend fun saveSettings(context: Context, settings: AppSettings) {
     }
 }
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     private lateinit var integrityManager: IntegrityManager
     private var viewModelRef: WorkoutViewModel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Pick Hindi / Telugu / Latin fonts before anything is composed (the Activity restarts when the language changes).
+        IwtFontScript.current = IwtFontScript.forLanguage(AppLanguage.effective(this).tag)
 
         integrityManager = IntegrityManager(this)
         enableEdgeToEdge()

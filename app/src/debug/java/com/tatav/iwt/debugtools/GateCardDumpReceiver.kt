@@ -17,7 +17,7 @@ class GateCardDumpReceiver : BroadcastReceiver() {
         val dir = File(context.cacheDir, "gatecards").apply { mkdirs() }
         val dates = listOf(LocalDate.of(2026, 12, 4), LocalDate.of(2026, 9, 28))
         for (t in IwtThemeName.entries) for (m in Milestone.entries) {
-            val bmp = renderGateShareCard(IwtPalettes.of(t), m, dates[m.ordinal % 2])
+            val bmp = renderGateShareCard(context, IwtPalettes.of(t), m, dates[m.ordinal % 2])
             File(dir, "${t.storageKey}_${m.name.lowercase()}.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }

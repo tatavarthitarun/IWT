@@ -1,7 +1,10 @@
 package com.tatav.iwt.ui.k
 
+import com.tatav.iwt.ui.theme.iwtSpacing
 import android.content.Context
 import android.speech.tts.TextToSpeech
+import com.tatav.iwt.i18n.AppLanguage
+import java.util.Locale
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -62,6 +65,7 @@ import com.tatav.iwt.ui.theme.IWTTheme
 import com.tatav.iwt.ui.theme.IwtCorners
 import com.tatav.iwt.ui.theme.IwtSans
 import com.tatav.iwt.ui.theme.IwtSerif
+import com.tatav.iwt.ui.theme.IwtSerifJp
 import com.tatav.iwt.ui.theme.IwtThemeName
 import com.tatav.iwt.ui.theme.IwtTheme
 import com.tatav.iwt.workout.PhaseKind
@@ -92,7 +96,7 @@ fun OnboardingK(onFinish: () -> Unit, modifier: Modifier = Modifier) {
                     .clickable(role = Role.Button, onClick = onFinish).padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(stringResource(R.string.onb_skip), style = TextStyle(fontFamily = IwtSans, fontSize = 15.sp, letterSpacing = 1.sp, color = c.ink))
+                Text(stringResource(R.string.onb_skip), style = TextStyle(fontFamily = IwtSans, fontSize = 15.sp, letterSpacing = iwtSpacing(1.sp), color = c.ink))
             }
         }
 
@@ -125,7 +129,7 @@ private fun WideButton(label: String, bg: Color, fg: Color, height: androidx.com
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, letterSpacing = 1.sp, color = fg))
+        Text(label, style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, letterSpacing = iwtSpacing(1.sp), color = fg))
     }
 }
 
@@ -227,10 +231,6 @@ private fun CuesPage() {
     var job by remember { mutableStateOf<Job?>(null) }
     DisposableEffect(Unit) { onDispose { job?.cancel() } }
 
-    val sayStart = stringResource(R.string.cue_slow)
-    val sayFast = stringResource(R.string.cue_fast)
-    val sayDone = stringResource(R.string.cue_finished)
-
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
             stringResource(R.string.onb_cues_title),
@@ -251,11 +251,11 @@ private fun CuesPage() {
                     playing = true
                     job = scope.launch {
                         try {
-                            preview?.slow(sayStart)
+                            preview?.slow()
                             delay(CUE_GAP_MS)
-                            preview?.fast(sayFast)
+                            preview?.fast()
                             delay(CUE_GAP_MS)
-                            preview?.done(sayDone)
+                            preview?.done()
                             delay(1500)
                         } finally {
                             playing = false
@@ -266,7 +266,7 @@ private fun CuesPage() {
         ) {
             Text(
                 stringResource(if (playing) R.string.onb_test_playing else R.string.onb_test_cues),
-                style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, letterSpacing = 1.sp, color = c.ink),
+                style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, letterSpacing = iwtSpacing(1.sp), color = c.ink),
             )
         }
     }
@@ -280,7 +280,7 @@ private fun CueRow(kanji: String, bg: Color, fg: Color, title: String, detail: S
     Column {
         Row(Modifier.padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(54.dp).background(bg, CircleShape), contentAlignment = Alignment.Center) {
-                Text(kanji, style = TextStyle(fontFamily = IwtSerif, fontSize = 20.sp, color = fg))
+                Text(kanji, style = TextStyle(fontFamily = IwtSerifJp, fontSize = 20.sp, color = fg))
             }
             Column(Modifier.weight(1f)) {
                 Text(title, style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = c.ink))
@@ -292,17 +292,33 @@ private fun CueRow(kanji: String, bg: Color, fg: Color, title: String, detail: S
 }
 
 /** Plays the real cues (voice + buzz pattern) so people can try them before a walk. */
-private class CuePreview(context: Context) {
+private class CuePreview(private val context: Context) {
     private val haptics = HapticManager(context)
     @Volatile private var ready = false
-    private var tts: TextToSpeech? = TextToSpeech(context) { status -> ready = status == TextToSpeech.SUCCESS }
+    /** Strings in the language the voice can speak (English when the phone has no voice for the app language). */
+    @Volatile private var cueContext: Context = context
+    private var tts: TextToSpeech? = null
 
-    fun slow(text: String) { say(text); haptics.phase(PhaseKind.SLOW) }
-    fun fast(text: String) { say(text); haptics.phase(PhaseKind.FAST) }
-    fun done(text: String) { say(text); haptics.finish() }
+    init {
+        val language = AppLanguage.effective(context)
+        val appLocale = if (language == AppLanguage.ENGLISH) Locale.US else Locale.forLanguageTag(language.tag)
+        cueContext = AppLanguage.localizedContext(context, appLocale)
+        tts = TextToSpeech(context) { status ->
+            val t = tts
+            if (status == TextToSpeech.SUCCESS && t != null) {
+                val choice = AppLanguage.chooseVoice(t, language)
+                if (choice.missing) cueContext = AppLanguage.localizedContext(context, choice.locale)
+                ready = true
+            }
+        }
+    }
 
-    private fun say(text: String) {
-        if (ready) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "onb-cue")
+    fun slow() { say(R.string.cue_slow); haptics.phase(PhaseKind.SLOW) }
+    fun fast() { say(R.string.cue_fast); haptics.phase(PhaseKind.FAST) }
+    fun done() { say(R.string.cue_finished); haptics.finish() }
+
+    private fun say(res: Int) {
+        if (ready) tts?.speak(cueContext.getString(res), TextToSpeech.QUEUE_FLUSH, null, "onb-cue")
     }
 
     fun release() {
