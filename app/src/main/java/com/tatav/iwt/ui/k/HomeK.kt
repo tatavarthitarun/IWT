@@ -231,14 +231,21 @@ private fun PlanLine(rounds: Int) {
 }
 
 private val DURATIONS = listOf(20, 30, 45)
+/** Debug builds also get a 6-minute test walk (1 slow + 1 fast). */
+private const val TEST_DURATION = 6
+
+private fun isDebuggableBuild(context: android.content.Context): Boolean =
+    (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
 @Composable
 private fun DurationPicker(selected: Int, onSelect: (Int) -> Unit) {
     val c = IwtTheme.colors
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val durations = remember { if (isDebuggableBuild(context)) listOf(TEST_DURATION) + DURATIONS else DURATIONS }
     Row(
         Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(IwtCorners.button).border(1.dp, c.line, IwtCorners.button).padding(1.dp),
     ) {
-        DURATIONS.forEachIndexed { i, minutes ->
+        durations.forEachIndexed { i, minutes ->
             val isSelected = minutes == selected
             val desc = stringResource(R.string.home_duration_desc, minutes)
             Box(
@@ -248,16 +255,24 @@ private fun DurationPicker(selected: Int, onSelect: (Int) -> Unit) {
                     .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(minutes) }),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    minutes.toString(),
-                    style = TextStyle(
-                        fontFamily = IwtSans, fontSize = 16.sp,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (isSelected) c.onSelected else c.ink,
-                    ),
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        minutes.toString(),
+                        style = TextStyle(
+                            fontFamily = IwtSans, fontSize = 16.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (isSelected) c.onSelected else c.ink,
+                        ),
+                    )
+                    if (minutes == TEST_DURATION) {
+                        Text(
+                            stringResource(R.string.home_duration_test),
+                            style = TextStyle(fontFamily = IwtSans, fontSize = 10.sp, color = if (isSelected) c.onSelected else c.muted),
+                        )
+                    }
+                }
             }
-            if (i < DURATIONS.lastIndex) Box(Modifier.size(1.dp, 46.dp).background(c.line))
+            if (i < durations.lastIndex) Box(Modifier.size(1.dp, 46.dp).background(c.line))
         }
     }
 }

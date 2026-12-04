@@ -103,6 +103,9 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -130,7 +133,15 @@ import com.tatav.iwt.ui.theme.StitchAchievement
 import com.tatav.iwt.ui.theme.StitchSuccess
 import com.tatav.iwt.ui.theme.StitchWarning
 import com.tatav.iwt.ui.theme.IWTTheme
+import com.tatav.iwt.ui.k.FinishK
+import com.tatav.iwt.ui.k.GateK
 import com.tatav.iwt.ui.k.HomeK
+import com.tatav.iwt.ui.k.Milestone
+import com.tatav.iwt.ui.k.WalkK
+import com.tatav.iwt.ui.k.gateIdsToString
+import com.tatav.iwt.ui.k.gatesEarned
+import com.tatav.iwt.ui.k.newGates
+import com.tatav.iwt.ui.k.parseGateIds
 import com.tatav.iwt.ui.k.OnboardingK
 import com.tatav.iwt.ui.k.SplashK
 import com.tatav.iwt.ui.k.bestStreakOf
@@ -168,6 +179,9 @@ private val INCLUDE_COOL_DOWN = booleanPreferencesKey("include_cool_down")
 private val VOICE_ENABLED = booleanPreferencesKey("voice_enabled")
 private val HAPTIC_ENABLED = booleanPreferencesKey("haptic_enabled")
 private val THEME_NAME = stringPreferencesKey("theme_name")
+private val LAST_GATE_SHOWN = intPreferencesKey("last_gate_shown") // legacy: gates up to this number are done
+private val GATES_QUEUED = stringPreferencesKey("gates_queued")   // every gate ever earned and queued, e.g. "1,2"
+private val GATES_PENDING = stringPreferencesKey("gates_pending") // earned but not yet shown
 
 suspend fun isOnboardingComplete(context: Context): Boolean {
     return context.dataStore.data.first()[ONBOARDING_COMPLETE] == true
@@ -277,22 +291,33 @@ class MainActivity : ComponentActivity() {
                         }
                         composable("home") {
                             LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("home") }
-                            val walkState by viewModel.uiState.collectAsState()
-                            if (walkState.workoutState == WorkoutState.IDLE) {
-                                HomeK(
-                                    viewModel = viewModel,
-                                    onStartWalk = { requestNotificationPermission() },
-                                    onShowHistory = { navController.navigate("history") },
-                                    onShowSettings = { navController.navigate("settings") }
-                                )
-                            } else {
-                                // Walk screen is rebuilt in a later step; keep the old screen while walking.
-                                com.tatav.iwt.ui.main.HomeScreen(
-                                    viewModel = viewModel,
-                                    integrityManager = integrityManager,
-                                    onRequestNotificationPermission = { requestNotificationPermission() },
-                                    onShowSettings = { navController.navigate("settings") }
-                                )
+                            val engineState by viewModel.engineState.collectAsState()
+                            val pendingGate by viewModel.pendingGate.collectAsState()
+                            val walkStats by viewModel.uiState.collectAsState()
+                            val walkSummary by viewModel.walkSummary.collectAsState()
+                            when (engineState.status) {
+                                EngineStatus.RUNNING, EngineStatus.PAUSED -> WalkK(viewModel)
+                                EngineStatus.FINISHED -> FinishK(viewModel)
+                                EngineStatus.IDLE -> {
+                                    val gate = pendingGate
+                                    if (gate != null) {
+                                        androidx.compose.runtime.key(gate) {
+                                            GateK(
+                                                milestone = gate,
+                                                walks = walkSummary.walkCount,
+                                                streak = walkStats.userStats.dailyStreak,
+                                                onContinue = viewModel::dismissGate,
+                                            )
+                                        }
+                                    } else {
+                                        HomeK(
+                                            viewModel = viewModel,
+                                            onStartWalk = { requestNotificationPermission() },
+                                            onShowHistory = { navController.navigate("history") },
+                                            onShowSettings = { navController.navigate("settings") }
+                                        )
+                                    }
+                                }
                             }
                         }
                         composable("history") {
@@ -400,7 +425,9 @@ data class UserStats(
 /** Dates with a saved walk plus the longest daily streak. Feeds the 3.1 Home week dots and BEST STREAK. */
 data class WalkSummary(
     val walkDates: Set<LocalDate> = emptySet(),
-    val bestStreak: Int = 0
+    val bestStreak: Int = 0,
+    /** Walks saved to history (partial walks of 1 minute or more count). */
+    val walkCount: Int = 0
 )
 
 enum class Achievement(val title: String, val description: String, val icon: String) {
@@ -450,6 +477,54 @@ class WorkoutViewModel(
     private val _walkSummary = MutableStateFlow(WalkSummary())
     val walkSummary: StateFlow<WalkSummary> = _walkSummary.asStateFlow()
 
+    /** The walk engine state (source of truth for the walk, finish and gate screens). */
+    val engineState: StateFlow<EngineState> = engine.state
+
+    /** Torii gates earned and not yet shown, oldest first. Saved in DataStore so they survive a restart. */
+    private val _pendingGates = MutableStateFlow<List<Milestone>>(emptyList())
+    val pendingGate: StateFlow<Milestone?> = _pendingGates
+        .map { it.firstOrNull() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun dismissGate() {
+        val rest = _pendingGates.value.drop(1)
+        _pendingGates.value = rest
+        val ctx = context ?: return
+        viewModelScope.launch { ctx.dataStore.edit { it[GATES_PENDING] = gateIdsToString(rest.map { m -> m.gate }) } }
+    }
+
+    private fun loadPendingGates() {
+        val ctx = context ?: return
+        viewModelScope.launch {
+            val ids = parseGateIds(ctx.dataStore.data.first()[GATES_PENDING])
+            if (ids.isNotEmpty() && _pendingGates.value.isEmpty()) {
+                _pendingGates.value = Milestone.entries.filter { it.gate in ids }
+            }
+        }
+    }
+
+    /**
+     * Decides the gates from the SAVED walks (call after the session is in the database and the
+     * summary is refreshed). Newly earned gates join the pending list; each gate is queued once ever.
+     */
+    private suspend fun checkGatesAfterSave() {
+        val ctx = context ?: return
+        val summary = _walkSummary.value
+        val earned = gatesEarned(summary.walkCount, summary.walkDates)
+        var added: List<Milestone> = emptyList()
+        ctx.dataStore.edit { prefs ->
+            val legacy = prefs[LAST_GATE_SHOWN] ?: 0
+            val queued = parseGateIds(prefs[GATES_QUEUED]).toSet() + Milestone.entries.filter { it.gate <= legacy }.map { it.gate }
+            added = newGates(earned, queued)
+            if (added.isNotEmpty()) {
+                prefs[GATES_QUEUED] = gateIdsToString(queued + added.map { it.gate })
+                prefs[GATES_PENDING] = gateIdsToString(parseGateIds(prefs[GATES_PENDING]) + added.map { it.gate })
+            }
+        }
+        Log.d("Gates", "walks=${summary.walkCount} best=${summary.bestStreak} earned=$earned newly queued=$added")
+        if (added.isNotEmpty()) _pendingGates.value = _pendingGates.value + added
+    }
+
 
     // Initialize history repository
     private val historyRepository: WorkoutHistoryRepository? = context?.let { ctx ->
@@ -486,6 +561,7 @@ class WorkoutViewModel(
         
         // Load user stats from database on initialization
         loadUserStatsFromDatabase()
+        loadPendingGates()
 
         viewModelScope.launch {
             settings.collect {
@@ -599,10 +675,11 @@ class WorkoutViewModel(
     /** Recomputes the walk dates and best streak from saved sessions. Call off the main thread. */
     private suspend fun refreshWalkSummary() {
         val repo = historyRepository ?: return
-        val dates = repo.getAllSessions().map {
+        val sessions = repo.getAllSessions()
+        val dates = sessions.map {
             Instant.ofEpochMilli(it.timestamp).atZone(ZoneId.systemDefault()).toLocalDate()
         }.toSet()
-        _walkSummary.value = WalkSummary(dates, bestStreakOf(dates))
+        _walkSummary.value = WalkSummary(dates, bestStreakOf(dates), sessions.size)
     }
 
     private fun loadUserStatsFromDatabase() {
@@ -957,6 +1034,7 @@ class WorkoutViewModel(
             viewModelScope.launch(Dispatchers.IO) { 
                 repo.insertSession(session)
                 refreshWalkSummary()
+                checkGatesAfterSave()
                 Log.d("WorkoutHistory", "Session saved successfully")
             }
         }
@@ -992,6 +1070,7 @@ class WorkoutViewModel(
                 viewModelScope.launch(Dispatchers.IO) { 
                     repo.insertSession(session)
                     refreshWalkSummary()
+                    checkGatesAfterSave()
                     Log.d("WorkoutHistory", "Partial session saved successfully")
                 }
             }

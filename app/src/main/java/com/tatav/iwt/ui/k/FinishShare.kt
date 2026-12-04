@@ -1,0 +1,123 @@
+package com.tatav.iwt.ui.k
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.util.Log
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.content.FileProvider
+import com.tatav.iwt.ui.theme.IwtColors
+import java.io.File
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+/** The numbers printed on the share card. No names, no location, nothing personal. */
+data class ShareCardData(val minutes: Int, val rounds: Int, val streak: Int, val date: LocalDate)
+
+const val SHARE_CARD_W = 1080
+const val SHARE_CARD_H = 1350
+
+/** Whether the card shows a streak line: only when the streak is longer than one day. */
+fun shareCardShowsStreak(streak: Int): Boolean = streak > 1
+
+/** Draws the design-K share card (1080 x 1350) with the given theme colours. */
+fun renderShareCard(c: IwtColors, data: ShareCardData): Bitmap {
+    val bmp = Bitmap.createBitmap(SHARE_CARD_W, SHARE_CARD_H, Bitmap.Config.ARGB_8888)
+    val cv = Canvas(bmp)
+    val w = SHARE_CARD_W.toFloat()
+    val h = SHARE_CARD_H.toFloat()
+    val ink = c.ink.toArgb()
+    val muted = c.muted.toArgb()
+    val red = c.red.toArgb()
+    val serif = Typeface.SERIF
+    val serifMedium = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
+
+    cv.drawColor(c.background.toArgb())
+
+    // frame
+    val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3f; color = c.line.toArgb() }
+    cv.drawRect(RectF(48f, 48f, w - 48f, h - 48f), frame)
+
+    // red sun
+    val sun = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = red }
+    cv.drawCircle(w * 0.70f, 470f, 130f, sun)
+
+    // line Fuji: flat-topped cone with a snow cap line, sitting on a ground line
+    val groundY = 760f
+    val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 7f; color = ink
+        strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+    }
+    val fuji = Path().apply {
+        moveTo(120f, groundY)
+        cubicTo(300f, groundY - 40f, 400f, 470f, 470f, 430f)
+        lineTo(610f, 430f)
+        cubicTo(680f, 470f, 780f, groundY - 40f, 960f, groundY)
+    }
+    cv.drawPath(fuji, line)
+    val cap = Path().apply {
+        moveTo(470f, 430f)
+        lineTo(505f, 478f); lineTo(540f, 450f); lineTo(575f, 482f); lineTo(610f, 430f)
+    }
+    cv.drawPath(cap, line)
+    cv.drawLine(80f, groundY, w - 80f, groundY, line.apply { strokeWidth = 4f })
+
+    // IWT wordmark
+    val title = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ink; typeface = serifMedium; textSize = 210f; letterSpacing = 0.08f
+    }
+    cv.drawText("IWT", 110f, 1000f, title)
+
+    // minutes + rounds
+    val big = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink; typeface = serif; textSize = 64f }
+    cv.drawText("${data.minutes} minutes · ${data.rounds} rounds", 110f, 1085f, big)
+
+    // date (+ streak when longer than one day)
+    val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = muted; typeface = serif; textSize = 40f; letterSpacing = 0.05f }
+    val dateText = data.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+    cv.drawText(dateText, 110f, 1150f, small)
+    if (shareCardShowsStreak(data.streak)) {
+        val streak = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.gold.toArgb(); typeface = serif; textSize = 40f; letterSpacing = 0.05f }
+        cv.drawText("${data.streak} DAYS IN A ROW", 110f, 1205f, streak)
+    }
+
+    // 歩 seal, bottom right
+    val seal = RectF(w - 110f - 140f, 1020f, w - 110f, 1160f)
+    cv.save()
+    cv.rotate(-8f, seal.centerX(), seal.centerY())
+    cv.drawRoundRect(seal, 14f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = red })
+    val sealText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = c.onRed.toArgb(); typeface = serif; textSize = 96f; textAlign = Paint.Align.CENTER
+    }
+    cv.drawText("歩", seal.centerX(), seal.centerY() + 33f, sealText)
+    cv.restore()
+
+    // footer
+    val footer = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = muted; typeface = serif; textSize = 32f; textAlign = Paint.Align.CENTER; letterSpacing = 0.06f }
+    cv.drawText("IWT · Japanese Walking Timer", w / 2f, h - 90f, footer)
+    return bmp
+}
+
+/** Renders the card, writes it to the cache (FileProvider path "shared_images") and opens the share sheet. */
+fun shareFinishCard(context: Context, colors: IwtColors, data: ShareCardData) {
+    try {
+        val bmp = renderShareCard(colors, data)
+        val file = File(context.cacheDir, "iwt_walk_share.png")
+        file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (e: Exception) {
+        Log.e("FinishShare", "Could not share the walk card", e)
+    }
+}

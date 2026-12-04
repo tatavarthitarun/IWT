@@ -116,7 +116,7 @@ fun SplashK(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun FallingPetal(xDp: Int, durationMs: Int, fastForwardMs: Int, containerHeightDp: Float) {
+internal fun FallingPetal(xDp: Int, durationMs: Int, fastForwardMs: Int, containerHeightDp: Float) {
     val t = rememberInfiniteTransition(label = "petal")
     val p = t.animateFloat(
         initialValue = 0f, targetValue = 1f,
