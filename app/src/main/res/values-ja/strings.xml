@@ -199,6 +199,9 @@
     <string name="history_gate_earned">%1$sの鳥居、到達済み</string>
     <string name="history_gate_next">%1$sの鳥居、次の目標</string>
     <string name="history_gate_locked">%1$sの鳥居、まだです</string>
+    <string name="history_seals_title">あなたの印</string>
+    <string name="history_seal_a11y_earned">印 %1$s、%2$s に獲得</string>
+    <string name="history_seal_a11y_locked">印 %1$s、未獲得</string>
     <string name="history_next_prefix">次の鳥居:</string>
     <plurals name="history_more_days">
         <item quantity="other">あと%1$d日連続</item>

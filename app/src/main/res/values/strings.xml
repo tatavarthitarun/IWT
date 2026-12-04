@@ -216,6 +216,9 @@
     <string name="history_gate_earned">%1$s gate, crossed</string>
     <string name="history_gate_next">%1$s gate, next</string>
     <string name="history_gate_locked">%1$s gate, not yet</string>
+    <string name="history_seals_title">Your seals</string>
+    <string name="history_seal_a11y_earned">Seal %1$s, earned %2$s</string>
+    <string name="history_seal_a11y_locked">Seal %1$s, locked</string>
     <string name="history_next_prefix">Next gate:</string>
     <plurals name="history_more_days">
         <item quantity="one">%1$d more day in a row</item>

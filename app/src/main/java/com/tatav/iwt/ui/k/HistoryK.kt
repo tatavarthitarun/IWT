@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,6 +68,7 @@ import com.tatav.iwt.ui.theme.IwtDimens
 import com.tatav.iwt.ui.theme.IwtFixedColors
 import com.tatav.iwt.ui.theme.IwtSans
 import com.tatav.iwt.ui.theme.IwtSerif
+import com.tatav.iwt.ui.theme.IwtSerifJp
 import com.tatav.iwt.ui.theme.IwtTheme
 import com.tatav.iwt.ui.theme.IwtThemeName
 import java.time.Instant
@@ -185,6 +187,11 @@ fun HistoryKContent(
                         }
                     }
                     item(key = "gap-$month") { Spacer(Modifier.height(12.dp)) }
+                }
+                item(key = "seals") {
+                    Box(Modifier.padding(horizontal = IwtDimens.screenPadding, vertical = 12.dp)) {
+                        SealsRow(sealItems(allDates), onSeal = { openGate = it })
+                    }
                 }
             }
         }
@@ -403,6 +410,57 @@ private fun GatePath(earned: Set<Milestone>, progress: GateProgress, onGate: (Mi
                 },
                 style = body,
             )
+        }
+    }
+}
+
+/** The hanko seals, one per gate: filled with a date when earned, pale with what is needed when locked. */
+@Composable
+private fun SealsRow(items: List<SealItem>, onSeal: (Milestone) -> Unit) {
+    val c = IwtTheme.colors
+    val locale = LocalConfiguration.current.locales[0]
+    val dateFormat = remember(locale) { DateTimeFormatter.ofPattern("d MMM", locale) }
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            stringResource(R.string.history_seals_title),
+            style = TextStyle(fontFamily = IwtSerif, fontWeight = FontWeight.Medium, fontSize = 18.sp, color = c.ink),
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            items.forEach { item ->
+                val m = item.milestone
+                val date = item.reached?.format(dateFormat)
+                val desc = if (date != null) stringResource(R.string.history_seal_a11y_earned, m.seal, date)
+                else stringResource(R.string.history_seal_a11y_locked, m.seal)
+                val fill = if (item.earned) c.seal else if (c.isDark) c.line else IwtFixedColors.SealLocked
+                val ink = if (item.earned) c.onSeal else if (c.isDark) c.line2 else IwtFixedColors.SealLockedText
+                val edge = if (item.earned) c.sealBorder else fill
+                Column(
+                    Modifier.weight(1f).heightIn(min = IwtDimens.minTouch).clip(IwtCorners.button)
+                        .clickable(role = Role.Button, onClick = { onSeal(m) })
+                        .semantics(mergeDescendants = true) { contentDescription = desc },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(
+                        Modifier.size(44.dp)
+                            .rotate(if (item.earned) (if (m.gate % 2 == 1) -4f else 3f) else 0f)
+                            .background(fill, IwtCorners.seal)
+                            .border(1.dp, edge, IwtCorners.seal),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            m.seal,
+                            style = TextStyle(fontFamily = IwtSerifJp, fontSize = if (m.seal.length > 1) 16.sp else 22.sp, color = ink),
+                        )
+                    }
+                    Text(
+                        date ?: stringResource(gateLabelRes(m)),
+                        style = TextStyle(fontFamily = IwtSans, fontSize = 11.sp, color = c.muted, textAlign = TextAlign.Center, lineHeight = 14.sp),
+                    )
+                }
+            }
         }
     }
 }

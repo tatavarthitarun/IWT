@@ -99,3 +99,21 @@ class HistoryLogicTest {
         assertEquals(ThemeTapResult.APPLY, themeTapResult(IwtThemeName.SAKURA, isPro = true))
     }
 }
+
+class SealItemsTest {
+    private val d = LocalDate.of(2026, 12, 1)
+
+    @Test fun noWalksMeansAllFiveLockedInGateOrder() {
+        val items = sealItems(emptyList())
+        assertEquals(Milestone.entries, items.map { it.milestone })
+        assertEquals(listOf(false, false, false, false, false), items.map { it.earned })
+    }
+
+    @Test fun sevenDayRunEarnsFirstTwoWithTheirDates() {
+        val dates = (0..6).map { d.plusDays(it.toLong()) }
+        val items = sealItems(dates)
+        assertEquals(d, items[0].reached)
+        assertEquals(d.plusDays(6), items[1].reached)
+        assertEquals(listOf(true, true, false, false, false), items.map { it.earned })
+    }
+}

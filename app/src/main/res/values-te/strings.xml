@@ -203,6 +203,9 @@
     <string name="history_gate_earned">%1$s ద్వారం, దాటారు</string>
     <string name="history_gate_next">%1$s ద్వారం, తర్వాతిది</string>
     <string name="history_gate_locked">%1$s ద్వారం, ఇంకా లేదు</string>
+    <string name="history_seals_title">మీ ముద్రలు</string>
+    <string name="history_seal_a11y_earned">ముద్ర %1$s, %2$s న పొందారు</string>
+    <string name="history_seal_a11y_locked">ముద్ర %1$s, లాక్ అయి ఉంది</string>
     <string name="history_next_prefix">తర్వాతి ద్వారం:</string>
     <plurals name="history_more_days">
         <item quantity="one">వరుసగా మరో %1$d రోజు</item>

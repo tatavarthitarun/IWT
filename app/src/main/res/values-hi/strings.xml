@@ -203,6 +203,9 @@
     <string name="history_gate_earned">%1$s का द्वार, पार किया</string>
     <string name="history_gate_next">%1$s का द्वार, अगला</string>
     <string name="history_gate_locked">%1$s का द्वार, अभी नहीं</string>
+    <string name="history_seals_title">आपकी मुहरें</string>
+    <string name="history_seal_a11y_earned">मुहर %1$s, %2$s को मिली</string>
+    <string name="history_seal_a11y_locked">मुहर %1$s, बंद</string>
     <string name="history_next_prefix">अगला द्वार:</string>
     <plurals name="history_more_days">
         <item quantity="one">लगातार %1$d दिन और</item>
