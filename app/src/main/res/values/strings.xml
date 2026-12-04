@@ -165,4 +165,88 @@
     <string name="gate_unit_days">%1$d days in a row</string>
     <string name="gate_to_go">%1$d to go</string>
     <string name="gate_continue">Continue</string>
+
+    <!-- History (K) -->
+    <string name="history_title">Your walks</string>
+    <string name="history_stat_walks">Walks</string>
+    <string name="history_stat_on_feet">On your feet</string>
+    <string name="history_stat_best_streak">Best streak</string>
+    <string name="history_hours_minutes">%1$d h %2$d min</string>
+    <string name="history_hours">%1$d h</string>
+    <string name="history_minutes">%1$d min</string>
+    <string name="history_days_so_far">%1$d of %2$d days so far</string>
+    <string name="history_calendar_note">Each red sun = a walk done</string>
+    <string name="history_calendar_day_walked">%1$d, walked</string>
+    <string name="history_calendar_day_none">%1$d, no walk</string>
+    <string name="history_path_title">Your path · 鳥居</string>
+    <string name="history_path_sub">torii · gates</string>
+    <string name="history_gate_label_1">1st walk</string>
+    <string name="history_gate_label_2">7 days</string>
+    <string name="history_gate_label_3">30 days</string>
+    <string name="history_gate_label_4">50 walks</string>
+    <string name="history_gate_label_5">100 walks</string>
+    <string name="history_gate_earned">%1$s gate, crossed</string>
+    <string name="history_gate_next">%1$s gate, next</string>
+    <string name="history_gate_locked">%1$s gate, not yet</string>
+    <string name="history_next_prefix">Next gate:</string>
+    <plurals name="history_more_days">
+        <item quantity="one">%1$d more day in a row</item>
+        <item quantity="other">%1$d more days in a row</item>
+    </plurals>
+    <plurals name="history_more_walks">
+        <item quantity="one">%1$d more walk</item>
+        <item quantity="other">%1$d more walks</item>
+    </plurals>
+    <string name="history_all_gates">You walked through every gate.</string>
+    <string name="history_empty_title">No walks yet</string>
+    <string name="history_empty_body">Your first walk opens the first gate.</string>
+    <string name="history_today">Today</string>
+    <string name="history_yesterday">Yesterday</string>
+    <string name="history_walk_when">%1$s, %2$s</string>
+    <string name="history_walk_finished">finished</string>
+    <string name="history_walk_stopped">stopped early</string>
+    <string name="history_walk_detail">%1$d min · %2$s</string>
+    <string name="history_walk_detail_rounds">%1$d min · %2$d rounds · %3$s</string>
+    <string name="history_walk_detail_one_round">%1$d min · 1 round · %2$s</string>
+    <string name="history_delete_desc">Delete this walk</string>
+    <string name="history_delete_title">Delete this walk?</string>
+    <string name="history_delete_body">It will be removed from your history. This cannot be undone.</string>
+    <string name="history_delete_confirm">Delete</string>
+    <string name="history_cancel">Cancel</string>
+
+    <!-- Settings (K) -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_head_walk">WALK</string>
+    <string name="settings_head_cues">CUES</string>
+    <string name="settings_head_look">LOOK</string>
+    <string name="settings_head_about">ABOUT</string>
+    <string name="settings_session_length">Session length</string>
+    <string name="settings_session_minutes">%1$d min</string>
+    <string name="settings_session_recommended">Recommended: 30 min</string>
+    <string name="settings_warm_up">3 min warm-up</string>
+    <string name="settings_warm_up_sub">Start with a gentle warm-up phase</string>
+    <string name="settings_cool_down">3 min cool-down</string>
+    <string name="settings_cool_down_sub">End with a relaxing cool-down phase</string>
+    <string name="settings_voice">Voice coach</string>
+    <string name="settings_voice_sub">Says when to walk fast or slow, and when you are done</string>
+    <string name="settings_vibration">Vibration</string>
+    <string name="settings_vibration_sub">Buzz on every phase change</string>
+    <string name="settings_theme_washi">Washi · free</string>
+    <string name="settings_theme_urushi">Urushi 漆</string>
+    <string name="settings_theme_sakura">Sakura 桜</string>
+    <string name="settings_theme_pro">PRO</string>
+    <string name="settings_theme_desc">%1$s theme</string>
+    <string name="settings_theme_desc_pro">%1$s theme, Pro</string>
+    <string name="settings_theme_debug_caption">debug: Pro themes unlocked</string>
+    <string name="settings_pro_title">Pro themes are coming soon</string>
+    <string name="settings_pro_body">Urushi and Sakura will arrive with IWT Pro. Washi stays free.</string>
+    <string name="settings_ok">OK</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_privacy_sub">No personal information is collected or shared. Your walks stay on this phone.</string>
+    <string name="settings_rate">Rate IWT</string>
+    <string name="settings_rate_sub">Opens Google Play</string>
+    <string name="settings_dev_title">Developer</string>
+    <string name="settings_dev_crash">Send test crash</string>
+    <string name="settings_dev_crash_sub">Debug builds only. Shows up in Crashlytics.</string>
 </resources>

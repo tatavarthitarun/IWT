@@ -1,0 +1,462 @@
+package com.tatav.iwt.ui.k
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.tatav.iwt.R
+import com.tatav.iwt.data.WorkoutHistoryViewModel
+import com.tatav.iwt.ui.components.Torii
+import com.tatav.iwt.ui.history.shareWorkoutToSocialMedia
+import com.tatav.iwt.ui.theme.IWTTheme
+import com.tatav.iwt.ui.theme.IwtDimens
+import com.tatav.iwt.ui.theme.IwtFixedColors
+import com.tatav.iwt.ui.theme.IwtSans
+import com.tatav.iwt.ui.theme.IwtSerif
+import com.tatav.iwt.ui.theme.IwtTheme
+import com.tatav.iwt.ui.theme.IwtThemeName
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.YearMonth
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.time.format.TextStyle as DayStyle
+import java.util.Locale
+
+/** One saved walk as the History screen draws it. */
+data class HistoryWalk(
+    val id: Long,
+    val at: LocalDateTime,
+    val minutes: Int,
+    val rounds: Int,
+    val completed: Boolean,
+)
+
+/** History (design K), wired to the history view model. [onChanged] runs after a walk is deleted. */
+@Composable
+fun HistoryK(viewModel: WorkoutHistoryViewModel, onBack: () -> Unit, onChanged: () -> Unit = {}) {
+    val sessions by viewModel.sessions.collectAsState()
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { viewModel.loadHistory() }
+    val walks = remember(sessions) {
+        sessions.map {
+            HistoryWalk(
+                id = it.id,
+                at = LocalDateTime.ofInstant(Instant.ofEpochMilli(it.timestamp), ZoneId.systemDefault()),
+                minutes = it.durationMinutes,
+                rounds = roundsOfIntervalTypes(it.intervals.map { i -> i.type }),
+                completed = isCompletedNote(it.notes),
+            )
+        }
+    }
+    HistoryKContent(
+        walks = walks,
+        now = LocalDateTime.now(),
+        onBack = onBack,
+        onShare = { id -> sessions.firstOrNull { it.id == id }?.let { shareWorkoutToSocialMedia(context, it) } },
+        onDelete = { id ->
+            sessions.firstOrNull { it.id == id }?.let {
+                viewModel.deleteSession(it)
+                onChanged()
+            }
+        },
+    )
+}
+
+@Composable
+fun HistoryKContent(
+    walks: List<HistoryWalk>,
+    now: LocalDateTime,
+    onBack: () -> Unit,
+    onShare: (Long) -> Unit,
+    onDelete: (Long) -> Unit,
+) {
+    val c = IwtTheme.colors
+    val today = now.toLocalDate()
+    val dates = remember(walks) { walks.map { it.at.toLocalDate() }.toSet() }
+    val earned = remember(walks) { gatesEarned(walks.size, dates) }
+    val progress = remember(walks, today) { gateProgress(walks.size, currentStreakOf(dates, today), earned) }
+    val groups = remember(walks) { groupByMonth(walks) { it.at.toLocalDate() } }
+    var pendingDelete by remember { mutableStateOf<Long?>(null) }
+
+    Box(Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 28.dp),
+        ) {
+            item {
+                Row(Modifier.padding(start = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BackArrow(onBack)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        stringResource(R.string.history_title),
+                        style = TextStyle(fontFamily = IwtSerif, fontWeight = FontWeight.Medium, fontSize = 26.sp, color = c.ink),
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
+            }
+            if (walks.isNotEmpty()) {
+                item { Box(Modifier.padding(horizontal = IwtDimens.screenPadding, vertical = 16.dp)) { StatsBlock(walks, dates) } }
+                item { Box(Modifier.padding(horizontal = IwtDimens.screenPadding)) { MonthCalendar(YearMonth.from(today), today, dates) } }
+            }
+            item { Box(Modifier.padding(horizontal = IwtDimens.screenPadding, vertical = 20.dp)) { GatePath(earned, progress) } }
+            if (walks.isEmpty()) {
+                item { EmptyState() }
+            } else {
+                groups.forEach { (month, items) ->
+                    item(key = "m-$month") {
+                        Text(
+                            month.atDay(1).format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault())),
+                            style = TextStyle(fontFamily = IwtSerif, fontWeight = FontWeight.Medium, fontSize = 18.sp, color = c.ink),
+                            modifier = Modifier.padding(horizontal = IwtDimens.screenPadding).padding(top = 4.dp, bottom = 4.dp)
+                                .semantics { heading() },
+                        )
+                    }
+                    items.forEach { w ->
+                        item(key = "w-${w.id}") {
+                            WalkRow(w, today, onShare = { onShare(w.id) }, onDelete = { pendingDelete = w.id })
+                        }
+                    }
+                    item(key = "gap-$month") { Spacer(Modifier.height(12.dp)) }
+                }
+            }
+        }
+    }
+
+    pendingDelete?.let { id ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            containerColor = c.background,
+            titleContentColor = c.ink,
+            textContentColor = c.muted,
+            title = { Text(stringResource(R.string.history_delete_title), style = TextStyle(fontFamily = IwtSerif, fontSize = 20.sp)) },
+            text = { Text(stringResource(R.string.history_delete_body), style = TextStyle(fontFamily = IwtSans, fontSize = 15.sp)) },
+            confirmButton = {
+                TextButton(
+                    onClick = { onDelete(id); pendingDelete = null },
+                    modifier = Modifier.heightIn(min = IwtDimens.minTouch),
+                    colors = ButtonDefaults.textButtonColors(contentColor = c.red),
+                ) { Text(stringResource(R.string.history_delete_confirm), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingDelete = null },
+                    modifier = Modifier.heightIn(min = IwtDimens.minTouch),
+                    colors = ButtonDefaults.textButtonColors(contentColor = c.ink),
+                ) { Text(stringResource(R.string.history_cancel), style = TextStyle(fontFamily = IwtSans, fontSize = 15.sp)) }
+            },
+        )
+    }
+}
+
+/** Back arrow in a 44 dp target, shared by History and Settings. */
+@Composable
+fun BackArrow(onBack: () -> Unit) {
+    val c = IwtTheme.colors
+    val desc = stringResource(R.string.a11y_back)
+    Box(
+        Modifier.size(IwtDimens.minTouch).clip(CircleShape)
+            .semantics { contentDescription = desc }
+            .clickable(role = Role.Button, onClick = onBack),
+        contentAlignment = Alignment.Center,
+    ) { LineIcon(22.dp, strokeWidth = 1.8f) { s -> drawPath(svgPath("M15 18l-6-6 6-6"), c.ink, style = s) } }
+}
+
+@Composable
+private fun StatsBlock(walks: List<HistoryWalk>, dates: Set<LocalDate>) {
+    val c = IwtTheme.colors
+    val (h, m) = hoursAndMinutes(walks.sumOf { it.minutes })
+    val time = when {
+        h == 0 -> stringResource(R.string.history_minutes, m)
+        m == 0 -> stringResource(R.string.history_hours, h)
+        else -> stringResource(R.string.history_hours_minutes, h, m)
+    }
+    Column {
+        Hairline()
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+            Stat(walks.size.toString(), stringResource(R.string.history_stat_walks), Modifier.weight(1f), first = true)
+            Stat(time, stringResource(R.string.history_stat_on_feet), Modifier.weight(1.2f))
+            Stat(bestStreakOf(dates).toString(), stringResource(R.string.history_stat_best_streak), Modifier.weight(1f), valueColor = c.gold)
+        }
+        Hairline()
+    }
+}
+
+@Composable
+private fun Stat(value: String, label: String, modifier: Modifier, first: Boolean = false, valueColor: Color = IwtTheme.colors.ink) {
+    val c = IwtTheme.colors
+    Row(modifier.height(IntrinsicSize.Min)) {
+        if (!first) Box(Modifier.fillMaxHeight().width(1.dp).background(c.line))
+        Column(Modifier.padding(start = if (first) 0.dp else 14.dp)) {
+            Text(value, style = IwtTheme.styles.statNumber.copy(color = valueColor))
+            Text(label.uppercase(), style = TextStyle(fontFamily = IwtSans, fontSize = 12.sp, letterSpacing = 1.sp, color = c.muted))
+        }
+    }
+}
+
+@Composable
+private fun MonthCalendar(month: YearMonth, today: LocalDate, dates: Set<LocalDate>) {
+    val c = IwtTheme.colors
+    val cells = remember(month) { monthCells(month) }
+    val walkedDays = dates.count { YearMonth.from(it) == month }
+    Column {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+            Text(
+                month.month.getDisplayName(DayStyle.FULL, Locale.getDefault()),
+                style = TextStyle(fontFamily = IwtSerif, fontWeight = FontWeight.Medium, fontSize = 18.sp, color = c.ink),
+            )
+            Text(
+                stringResource(R.string.history_days_so_far, walkedDays, if (month == YearMonth.from(today)) today.dayOfMonth else month.lengthOfMonth()),
+                style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, color = c.muted),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        cells.chunked(7).forEach { week ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                week.forEach { day ->
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        if (day != null) {
+                            val date = month.atDay(day)
+                            val walked = date in dates
+                            val isToday = date == today
+                            val desc = stringResource(if (walked) R.string.history_calendar_day_walked else R.string.history_calendar_day_none, day)
+                            Box(
+                                Modifier.size(34.dp)
+                                    .background(if (walked) c.red else Color.Transparent, CircleShape)
+                                    .border(if (isToday) 1.5.dp else 0.dp, if (isToday) c.ink else Color.Transparent, CircleShape)
+                                    .semantics { contentDescription = desc },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(day.toString(), style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, color = if (walked) c.onRed else c.muted))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Text(
+            stringResource(R.string.history_calendar_note),
+            style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, color = c.muted),
+            modifier = Modifier.padding(top = 6.dp),
+        )
+    }
+}
+
+private fun gateLabelRes(m: Milestone) = when (m) {
+    Milestone.HATSU -> R.string.history_gate_label_1
+    Milestone.NANA -> R.string.history_gate_label_2
+    Milestone.TSUKI -> R.string.history_gate_label_3
+    Milestone.GOJU -> R.string.history_gate_label_4
+    Milestone.HYAKU -> R.string.history_gate_label_5
+}
+
+@Composable
+private fun GatePath(earned: Set<Milestone>, progress: GateProgress) {
+    val c = IwtTheme.colors
+    val prefix = Milestone.entries.takeWhile { it in earned }.size
+    Column {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+            Text(
+                stringResource(R.string.history_path_title),
+                style = TextStyle(fontFamily = IwtSerif, fontWeight = FontWeight.Medium, fontSize = 18.sp, color = c.ink),
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(stringResource(R.string.history_path_sub), style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, color = c.muted))
+        }
+        Spacer(Modifier.height(12.dp))
+        Box(Modifier.fillMaxWidth()) {
+            // the path line runs through the gate feet; red up to the last crossed gate
+            Canvas(Modifier.fillMaxWidth().height(44.dp)) {
+                val half = 28.dp.toPx()
+                val span = size.width - 2 * half
+                val y = 40.dp.toPx()
+                drawLine(c.line, Offset(half, y), Offset(half + span, y), strokeWidth = 2.dp.toPx())
+                if (prefix > 0) drawLine(c.red, Offset(half, y), Offset(half + span * (prefix - 1) / 4f, y), strokeWidth = 2.dp.toPx())
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Milestone.entries.forEach { m ->
+                    val state = gateStateOf(m, earned, progress.next)
+                    val tone = when (state) {
+                        GateState.EARNED -> c.red
+                        GateState.NEXT -> c.ink
+                        GateState.LOCKED -> if (c.isDark) c.line2 else IwtFixedColors.ToriiFuture
+                    }
+                    val label = stringResource(gateLabelRes(m))
+                    val desc = stringResource(
+                        when (state) {
+                            GateState.EARNED -> R.string.history_gate_earned
+                            GateState.NEXT -> R.string.history_gate_next
+                            GateState.LOCKED -> R.string.history_gate_locked
+                        },
+                        label,
+                    )
+                    Column(
+                        Modifier.width(56.dp).semantics(mergeDescendants = true) { contentDescription = desc },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Torii(Modifier.size(52.dp, 44.dp), color = tone)
+                        Text(
+                            m.seal,
+                            style = TextStyle(fontFamily = IwtSerif, fontSize = 15.sp, color = if (state == GateState.LOCKED) c.muted else tone),
+                        )
+                        Text(label, style = TextStyle(fontFamily = IwtSans, fontSize = 11.sp, color = c.muted, textAlign = TextAlign.Center))
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        val next = progress.next
+        val body = TextStyle(fontFamily = IwtSans, fontSize = 14.sp, color = c.ink)
+        if (next == null) {
+            Text(stringResource(R.string.history_all_gates), style = body)
+        } else {
+            val more = if (next.kind == GateKind.DAYS_IN_A_ROW)
+                pluralStringResource(R.plurals.history_more_days, progress.remaining, progress.remaining)
+            else pluralStringResource(R.plurals.history_more_walks, progress.remaining, progress.remaining)
+            Text(
+                buildAnnotatedString {
+                    append(stringResource(R.string.history_next_prefix) + " ")
+                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(next.seal) }
+                    append(" · $more")
+                },
+                style = body,
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyState() {
+    val c = IwtTheme.colors
+    Column(Modifier.fillMaxWidth().padding(horizontal = IwtDimens.screenPadding, vertical = 12.dp)) {
+        Hairline()
+        Spacer(Modifier.height(18.dp))
+        Text(stringResource(R.string.history_empty_title), style = TextStyle(fontFamily = IwtSerif, fontWeight = FontWeight.Medium, fontSize = 18.sp, color = c.ink))
+        Spacer(Modifier.height(4.dp))
+        Text(stringResource(R.string.history_empty_body), style = TextStyle(fontFamily = IwtSans, fontSize = 15.sp, color = c.muted))
+    }
+}
+
+@Composable
+private fun WalkRow(w: HistoryWalk, today: LocalDate, onShare: () -> Unit, onDelete: () -> Unit) {
+    val c = IwtTheme.colors
+    val date = w.at.toLocalDate()
+    val day = when {
+        date == today -> stringResource(R.string.history_today)
+        date == today.minusDays(1) -> stringResource(R.string.history_yesterday)
+        date.isAfter(today.minusDays(7)) -> date.dayOfWeek.getDisplayName(DayStyle.FULL, Locale.getDefault())
+        else -> date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+    }
+    val time = w.at.toLocalTime().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+    val state = stringResource(if (w.completed) R.string.history_walk_finished else R.string.history_walk_stopped)
+    val detail = when {
+        w.rounds == 1 -> stringResource(R.string.history_walk_detail_one_round, w.minutes, state)
+        w.rounds > 1 -> stringResource(R.string.history_walk_detail_rounds, w.minutes, w.rounds, state)
+        else -> stringResource(R.string.history_walk_detail, w.minutes, state)
+    }
+    Column(Modifier.padding(horizontal = IwtDimens.screenPadding)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                Text(
+                    stringResource(R.string.history_walk_when, day, time),
+                    style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 21.sp, color = c.ink),
+                )
+                Text(detail, style = TextStyle(fontFamily = IwtSans, fontSize = 14.sp, lineHeight = 20.sp, color = c.muted))
+            }
+            if (w.completed) {
+                RowIcon(stringResource(R.string.a11y_share_workout), onShare) { s ->
+                    drawPath(svgPath("M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 3v12M8 7l4-4 4 4"), c.muted, style = s)
+                }
+            }
+            RowIcon(stringResource(R.string.history_delete_desc), onDelete) { s ->
+                drawPath(svgPath("M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"), c.muted, style = s)
+            }
+        }
+        Hairline()
+    }
+}
+
+@Composable
+private fun RowIcon(description: String, onClick: () -> Unit, draw: androidx.compose.ui.graphics.drawscope.DrawScope.(androidx.compose.ui.graphics.drawscope.Stroke) -> Unit) {
+    Box(
+        Modifier.size(IwtDimens.minTouch).clip(CircleShape)
+            .semantics { contentDescription = description }
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { LineIcon(20.dp, strokeWidth = 1.6f, draw = draw) }
+}
+
+private val previewNow = LocalDateTime.of(2026, 12, 4, 9, 30)
+private val previewWalks = listOf(
+    HistoryWalk(5, LocalDateTime.of(2026, 12, 4, 7, 5), 30, 5, true),
+    HistoryWalk(4, LocalDateTime.of(2026, 12, 3, 7, 10), 30, 5, true),
+    HistoryWalk(3, LocalDateTime.of(2026, 12, 1, 18, 0), 18, 3, false),
+    HistoryWalk(2, LocalDateTime.of(2026, 11, 30, 7, 0), 20, 3, true),
+    HistoryWalk(1, LocalDateTime.of(2026, 11, 21, 6, 45), 45, 8, true),
+)
+
+@Preview(name = "History washi", widthDp = 390, heightDp = 1100)
+@Composable
+private fun HistoryWashi() = IWTTheme(IwtThemeName.WASHI) { HistoryKContent(previewWalks, previewNow, {}, {}, {}) }
+
+@Preview(name = "History urushi", widthDp = 390, heightDp = 1100)
+@Composable
+private fun HistoryUrushi() = IWTTheme(IwtThemeName.URUSHI) { HistoryKContent(previewWalks, previewNow, {}, {}, {}) }
+
+@Preview(name = "History empty", widthDp = 390, heightDp = 700)
+@Composable
+private fun HistoryEmpty() = IWTTheme(IwtThemeName.WASHI) { HistoryKContent(emptyList(), previewNow, {}, {}, {}) }

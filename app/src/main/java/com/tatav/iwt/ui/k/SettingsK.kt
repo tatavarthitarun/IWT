@@ -1,0 +1,307 @@
+package com.tatav.iwt.ui.k
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.tatav.iwt.AppSettings
+import com.tatav.iwt.BuildConfig
+import com.tatav.iwt.R
+import com.tatav.iwt.ui.theme.IWTTheme
+import com.tatav.iwt.ui.theme.IwtCorners
+import com.tatav.iwt.ui.theme.IwtDimens
+import com.tatav.iwt.ui.theme.IwtPalettes
+import com.tatav.iwt.ui.theme.IwtSans
+import com.tatav.iwt.ui.theme.IwtSerif
+import com.tatav.iwt.ui.theme.IwtTheme
+import com.tatav.iwt.ui.theme.IwtThemeName
+
+private const val PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.tatav.iwt"
+
+private fun isDebuggable(context: Context): Boolean =
+    (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
+/** Settings (design K). Every change is saved at once; there is no Save button. */
+@Composable
+fun SettingsK(settings: AppSettings, onSettingsChange: (AppSettings) -> Unit, onBack: () -> Unit) {
+    val context = LocalContext.current
+    SettingsKContent(
+        settings = settings,
+        debuggable = remember { isDebuggable(context) },
+        versionName = BuildConfig.VERSION_NAME,
+        showDeveloper = BuildConfig.DEBUG,
+        onSettingsChange = onSettingsChange,
+        onBack = onBack,
+        onRate = {
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PLAY_STORE_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: ActivityNotFoundException) {
+            }
+        },
+        onTestCrash = { throw RuntimeException("Test crash from IWT Settings") },
+    )
+}
+
+@Composable
+fun SettingsKContent(
+    settings: AppSettings,
+    debuggable: Boolean,
+    versionName: String,
+    showDeveloper: Boolean,
+    onSettingsChange: (AppSettings) -> Unit,
+    onBack: () -> Unit,
+    onRate: () -> Unit,
+    onTestCrash: () -> Unit,
+) {
+    val c = IwtTheme.colors
+    var proDialog by remember { mutableStateOf(false) }
+
+    Column(
+        Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding()
+            .verticalScroll(rememberScrollState()).padding(bottom = 28.dp),
+    ) {
+        Row(Modifier.padding(start = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            BackArrow(onBack)
+            Spacer(Modifier.width(6.dp))
+            Text(
+                stringResource(R.string.settings_title),
+                style = TextStyle(fontFamily = IwtSerif, fontWeight = FontWeight.Medium, fontSize = 26.sp, color = c.ink),
+                modifier = Modifier.semantics { heading() },
+            )
+        }
+        Column(Modifier.padding(horizontal = IwtDimens.screenPadding)) {
+            Head(R.string.settings_head_walk)
+            Row(Modifier.fillMaxWidth().padding(top = 13.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.settings_session_length), style = TextStyle(fontFamily = IwtSans, fontSize = 16.sp, color = c.ink))
+                Text(
+                    stringResource(R.string.settings_session_minutes, settings.workoutDuration),
+                    style = TextStyle(fontFamily = IwtSerif, fontSize = 18.sp, color = c.ink),
+                )
+            }
+            Text(stringResource(R.string.settings_session_recommended), style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, color = c.muted), modifier = Modifier.padding(top = 2.dp, bottom = 10.dp))
+            DurationPicker(settings.workoutDuration) { onSettingsChange(settings.copy(workoutDuration = it)) }
+            Spacer(Modifier.height(4.dp))
+            SwitchRow(R.string.settings_warm_up, R.string.settings_warm_up_sub, settings.includeWarmUp) { onSettingsChange(settings.copy(includeWarmUp = it)) }
+            SwitchRow(R.string.settings_cool_down, R.string.settings_cool_down_sub, settings.includeCoolDown) { onSettingsChange(settings.copy(includeCoolDown = it)) }
+
+            Head(R.string.settings_head_cues)
+            SwitchRow(R.string.settings_voice, R.string.settings_voice_sub, settings.voiceEnabled) { onSettingsChange(settings.copy(voiceEnabled = it)) }
+            SwitchRow(R.string.settings_vibration, R.string.settings_vibration_sub, settings.hapticEnabled) { onSettingsChange(settings.copy(hapticEnabled = it)) }
+
+            Head(R.string.settings_head_look)
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                IwtThemeName.entries.forEach { name ->
+                    ThemeTile(name, selected = settings.themeName == name, modifier = Modifier.weight(1f)) {
+                        when (themeTapResult(name, debuggable)) {
+                            ThemeTapResult.APPLY -> onSettingsChange(settings.copy(themeName = name))
+                            ThemeTapResult.SHOW_PRO_DIALOG -> proDialog = true
+                        }
+                    }
+                }
+            }
+            if (debuggable) {
+                Text(
+                    stringResource(R.string.settings_theme_debug_caption),
+                    style = TextStyle(fontFamily = IwtSans, fontSize = 12.sp, color = c.muted),
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+
+            Head(R.string.settings_head_about)
+            InfoRow(stringResource(R.string.settings_version), null, versionName)
+            InfoRow(stringResource(R.string.settings_privacy), stringResource(R.string.settings_privacy_sub), null)
+            InfoRow(stringResource(R.string.settings_rate), stringResource(R.string.settings_rate_sub), null, onClick = onRate, chevron = true)
+
+            if (showDeveloper) {
+                Head(R.string.settings_dev_title)
+                Box(
+                    Modifier.padding(top = 10.dp).fillMaxWidth().height(IwtDimens.secondaryButtonHeight).clip(IwtCorners.button)
+                        .border(1.5.dp, c.red, IwtCorners.button)
+                        .clickable(role = Role.Button, onClick = onTestCrash),
+                    contentAlignment = Alignment.Center,
+                ) { Text(stringResource(R.string.settings_dev_crash), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = c.red)) }
+                Text(stringResource(R.string.settings_dev_crash_sub), style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, color = c.muted), modifier = Modifier.padding(top = 6.dp))
+            }
+        }
+    }
+
+    if (proDialog) {
+        AlertDialog(
+            onDismissRequest = { proDialog = false },
+            containerColor = c.background,
+            titleContentColor = c.ink,
+            textContentColor = c.muted,
+            title = { Text(stringResource(R.string.settings_pro_title), style = TextStyle(fontFamily = IwtSerif, fontSize = 20.sp)) },
+            text = { Text(stringResource(R.string.settings_pro_body), style = TextStyle(fontFamily = IwtSans, fontSize = 15.sp)) },
+            confirmButton = {
+                TextButton(
+                    onClick = { proDialog = false },
+                    modifier = Modifier.heightIn(min = IwtDimens.minTouch),
+                    colors = ButtonDefaults.textButtonColors(contentColor = c.ink),
+                ) { Text(stringResource(R.string.settings_ok), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun Head(res: Int) {
+    Text(
+        stringResource(res),
+        style = TextStyle(fontFamily = IwtSans, fontSize = 12.sp, letterSpacing = 2.sp, color = IwtTheme.colors.muted),
+        modifier = Modifier.padding(top = 22.dp).semantics { heading() },
+    )
+}
+
+@Composable
+private fun SwitchRow(label: Int, sub: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val c = IwtTheme.colors
+    val title = stringResource(label)
+    Column {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+                .semantics(mergeDescendants = true) { contentDescription = title }
+                .padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = TextStyle(fontFamily = IwtSans, fontSize = 16.sp, color = c.ink))
+                Text(stringResource(sub), style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, lineHeight = 18.sp, color = c.muted), modifier = Modifier.padding(top = 2.dp))
+            }
+            Switch(
+                checked = checked,
+                onCheckedChange = null,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = c.onRed, checkedTrackColor = c.red, checkedBorderColor = c.red,
+                    uncheckedThumbColor = c.muted, uncheckedTrackColor = c.background, uncheckedBorderColor = c.line2,
+                ),
+            )
+        }
+        Hairline()
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, sub: String?, value: String?, onClick: (() -> Unit)? = null, chevron: Boolean = false) {
+    val c = IwtTheme.colors
+    val click = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
+    Column {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).then(click).padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = TextStyle(fontFamily = IwtSans, fontSize = 16.sp, color = c.ink))
+                if (sub != null) Text(sub, style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, lineHeight = 18.sp, color = c.muted), modifier = Modifier.padding(top = 2.dp))
+            }
+            if (value != null) Text(value, style = TextStyle(fontFamily = IwtSans, fontSize = 15.sp, color = c.muted))
+            if (chevron) Text("›", style = TextStyle(fontSize = 22.sp, color = c.muted), modifier = Modifier.clearAndSetSemantics { })
+        }
+        Hairline()
+    }
+}
+
+@Composable
+private fun ThemeTile(name: IwtThemeName, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val c = IwtTheme.colors
+    val p = IwtPalettes.of(name)
+    val label = stringResource(
+        when (name) {
+            IwtThemeName.WASHI -> R.string.settings_theme_washi
+            IwtThemeName.URUSHI -> R.string.settings_theme_urushi
+            IwtThemeName.SAKURA -> R.string.settings_theme_sakura
+        },
+    )
+    val plainName = label.substringBefore(' ')
+    val desc = stringResource(if (name.isPro) R.string.settings_theme_desc_pro else R.string.settings_theme_desc, plainName)
+    Column(
+        modifier.heightIn(min = IwtDimens.minTouch)
+            .semantics(mergeDescendants = true) { contentDescription = desc }
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            Modifier.fillMaxWidth().height(74.dp)
+                .background(p.background, IwtCorners.button)
+                .border(if (selected) 2.dp else 1.dp, if (selected) c.ink else c.line2, IwtCorners.button),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(26.dp).background(p.red, androidx.compose.foundation.shape.CircleShape))
+            if (name.isPro) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(5.dp)
+                        .border(1.dp, p.goldLine, IwtCorners.tag).padding(horizontal = 5.dp, vertical = 1.dp),
+                ) {
+                    Text(stringResource(R.string.settings_theme_pro), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.sp, color = p.gold))
+                }
+            }
+        }
+        Text(label, style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, color = c.ink))
+    }
+}
+
+private val previewSettings = AppSettings(workoutDuration = 30, includeWarmUp = true, includeCoolDown = false)
+
+@Preview(name = "Settings washi", widthDp = 390, heightDp = 1100)
+@Composable
+private fun SettingsWashi() = IWTTheme(IwtThemeName.WASHI) {
+    SettingsKContent(previewSettings, debuggable = true, versionName = "3.1.0", showDeveloper = true, onSettingsChange = {}, onBack = {}, onRate = {}, onTestCrash = {})
+}
+
+@Preview(name = "Settings urushi", widthDp = 390, heightDp = 1100)
+@Composable
+private fun SettingsUrushi() = IWTTheme(IwtThemeName.URUSHI) {
+    SettingsKContent(previewSettings.copy(themeName = IwtThemeName.URUSHI), debuggable = false, versionName = "3.1.0", showDeveloper = false, onSettingsChange = {}, onBack = {}, onRate = {}, onTestCrash = {})
+}

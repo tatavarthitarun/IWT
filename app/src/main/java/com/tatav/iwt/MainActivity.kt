@@ -123,6 +123,8 @@ import com.tatav.iwt.data.WorkoutHistoryViewModelFactory
 import com.tatav.iwt.data.WorkoutInterval
 import com.tatav.iwt.data.WorkoutSession
 import com.tatav.iwt.ui.components.StatItem
+import com.tatav.iwt.ui.k.HistoryK
+import com.tatav.iwt.ui.k.SettingsK
 import com.tatav.iwt.ui.history.WorkoutHistoryScreen
 import com.tatav.iwt.ui.info.InfoScreen
 import com.tatav.iwt.ui.main.MainScreen
@@ -331,15 +333,16 @@ class MainActivity : ComponentActivity() {
                             }
                             val historyViewModel: WorkoutHistoryViewModel =
                                 viewModel(factory = WorkoutHistoryViewModelFactory(repo))
-                            WorkoutHistoryScreen(
+                            HistoryK(
                                 viewModel = historyViewModel,
-                                onBack = { navController.popBackStack() }
+                                onBack = { navController.popBackStack() },
+                                onChanged = viewModel::reloadFromHistory
                             )
                         }
                         composable("settings") {
                             LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("settings") }
                             val settingsState by viewModel.settings.collectAsState()
-                            SettingsScreen(
+                            SettingsK(
                                 settings = settingsState,
                                 onSettingsChange = viewModel::updateSettings,
                                 onBack = { navController.popBackStack() }
@@ -685,6 +688,9 @@ class WorkoutViewModel(
         _walkSummary.value = WalkSummary(dates, bestStreakOf(dates), sessions.size)
     }
 
+    /** Call after walks are deleted from History so Home stats and week dots catch up. */
+    fun reloadFromHistory() = loadUserStatsFromDatabase()
+
     private fun loadUserStatsFromDatabase() {
         historyRepository?.let { repo ->
             viewModelScope.launch(Dispatchers.IO) {
@@ -700,6 +706,7 @@ class WorkoutViewModel(
                     _uiState.update { it.copy(userStats = userStats) }
                 } else {
                     Log.d("StreakDebug", "No sessions found in database")
+                    _uiState.update { it.copy(userStats = UserStats()) }
                 }
             }
         }

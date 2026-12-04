@@ -238,7 +238,7 @@ private fun isDebuggableBuild(context: android.content.Context): Boolean =
     (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
 @Composable
-private fun DurationPicker(selected: Int, onSelect: (Int) -> Unit) {
+internal fun DurationPicker(selected: Int, onSelect: (Int) -> Unit) {
     val c = IwtTheme.colors
     val context = androidx.compose.ui.platform.LocalContext.current
     val durations = remember { if (isDebuggableBuild(context)) listOf(TEST_DURATION) + DURATIONS else DURATIONS }
