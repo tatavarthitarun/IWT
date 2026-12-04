@@ -79,7 +79,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 
 /** Walk screen (design K), wired to the engine through the ViewModel. Shown while a walk runs or is paused. */
 @Composable
-fun WalkK(viewModel: WorkoutViewModel) {
+fun WalkK(viewModel: WorkoutViewModel, adSlot: @Composable () -> Unit = {}) {
     val engine by viewModel.engineState.collectAsState()
     val settings by viewModel.settings.collectAsState()
     val state = walkStateOf(engine, settings.voiceEnabled, settings.hapticEnabled) ?: return
@@ -92,6 +92,7 @@ fun WalkK(viewModel: WorkoutViewModel) {
         onEnd = viewModel::resetWorkout,
         onToggleVoice = { viewModel.updateSettings(settings.copy(voiceEnabled = !settings.voiceEnabled)) },
         onToggleBuzz = { viewModel.updateSettings(settings.copy(hapticEnabled = !settings.hapticEnabled)) },
+        adSlot = adSlot,
     )
 }
 
@@ -102,6 +103,8 @@ fun WalkKContent(
     onEnd: () -> Unit,
     onToggleVoice: () -> Unit,
     onToggleBuzz: () -> Unit,
+    /** Free users: a small banner at the very top, far from Pause and End. Takes no space when empty. */
+    adSlot: @Composable () -> Unit = {},
 ) {
     val colors = IwtTheme.colors
     val p = if (state.isFast) colors.fast else colors.slow
@@ -120,8 +123,10 @@ fun WalkKContent(
             BambooStalk(Modifier.fillMaxWidth().fillMaxHeight(0.8f).alpha(0.4f), color = p.accent)
         }
 
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        adSlot()
         Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+            Modifier.fillMaxWidth().weight(1f)
                 .padding(start = IwtDimens.screenPadding, end = IwtDimens.screenPadding, top = 12.dp, bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -146,6 +151,7 @@ fun WalkKContent(
                     contentAlignment = Alignment.Center,
                 ) { Text(stringResource(R.string.walk_end), style = buttonText(p.text)) }
             }
+        }
         }
     }
 

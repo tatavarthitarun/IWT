@@ -4,6 +4,8 @@ import android.app.Application
 import android.os.Build
 import com.google.firebase.FirebaseApp
 import com.google.firebase.crashlytics.FirebaseCrashlytics
+import com.tatav.iwt.ads.AdsManager
+import com.tatav.iwt.billing.ProRepository
 
 /**
  * Application entry point. Ensures Firebase (and Crashlytics) is initialized
@@ -11,10 +13,17 @@ import com.google.firebase.crashlytics.FirebaseCrashlytics
  */
 class IwtApplication : Application() {
 
+    /** App-wide Pro state (Play Billing). Created on first use, kept for the life of the process. */
+    val proRepository: ProRepository by lazy { ProRepository(this) }
+
+    /** Consent + AdMob. Only used for Free users. */
+    val adsManager: AdsManager by lazy { AdsManager(this) }
+
     override fun onCreate() {
         super.onCreate()
         FirebaseApp.initializeApp(this)
         configureCrashlytics()
+        proRepository // start billing and read the cached Pro answer right away
     }
 
     private fun configureCrashlytics() {

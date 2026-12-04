@@ -91,10 +91,11 @@ class HistoryLogicTest {
     }
 
     @Test fun themeTapRules() {
-        assertEquals(ThemeTapResult.APPLY, themeTapResult(IwtThemeName.WASHI, debuggable = false))
-        assertEquals(ThemeTapResult.APPLY, themeTapResult(IwtThemeName.WASHI, debuggable = true))
-        assertEquals(ThemeTapResult.SHOW_PRO_DIALOG, themeTapResult(IwtThemeName.URUSHI, debuggable = false))
-        assertEquals(ThemeTapResult.SHOW_PRO_DIALOG, themeTapResult(IwtThemeName.SAKURA, debuggable = false))
-        assertEquals(ThemeTapResult.APPLY, themeTapResult(IwtThemeName.URUSHI, debuggable = true))
+        assertEquals(ThemeTapResult.APPLY, themeTapResult(IwtThemeName.WASHI, isPro = false))
+        assertEquals(ThemeTapResult.APPLY, themeTapResult(IwtThemeName.WASHI, isPro = true))
+        assertEquals(ThemeTapResult.OPEN_PAYWALL, themeTapResult(IwtThemeName.URUSHI, isPro = false))
+        assertEquals(ThemeTapResult.OPEN_PAYWALL, themeTapResult(IwtThemeName.SAKURA, isPro = false))
+        assertEquals(ThemeTapResult.APPLY, themeTapResult(IwtThemeName.URUSHI, isPro = true))
+        assertEquals(ThemeTapResult.APPLY, themeTapResult(IwtThemeName.SAKURA, isPro = true))
     }
 }

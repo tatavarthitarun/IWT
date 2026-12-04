@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.sp
 import com.tatav.iwt.AppSettings
 import com.tatav.iwt.BuildConfig
 import com.tatav.iwt.R
+import com.tatav.iwt.billing.ProPlan
+import com.tatav.iwt.billing.manageSubscriptionUrl
 import com.tatav.iwt.i18n.AppLanguage
 import com.tatav.iwt.ui.theme.IWTTheme
 import com.tatav.iwt.ui.theme.IwtCorners
@@ -72,12 +74,30 @@ import com.tatav.iwt.ui.theme.IwtThemeName
 
 private const val PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.tatav.iwt"
 
-private fun isDebuggable(context: Context): Boolean =
-    (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+/** What the Settings screen needs to know about IWT Pro. */
+data class SettingsProState(
+    val isPro: Boolean = false,
+    /** Plan the user bought on this phone, null when unknown. */
+    val plan: ProPlan? = null,
+    /** True when there is a real Play subscription to manage (not lifetime, not Pretend Pro). */
+    val canManage: Boolean = false,
+    /** Debug builds only. */
+    val pretendPro: Boolean = false,
+    /** Show the "Privacy choices" row (consent form can be reopened). */
+    val privacyOptions: Boolean = false,
+)
 
 /** Settings (design K). Every change is saved at once; there is no Save button. */
 @Composable
-fun SettingsK(settings: AppSettings, onSettingsChange: (AppSettings) -> Unit, onBack: () -> Unit) {
+fun SettingsK(
+    settings: AppSettings,
+    onSettingsChange: (AppSettings) -> Unit,
+    onBack: () -> Unit,
+    pro: SettingsProState = SettingsProState(),
+    onOpenPaywall: () -> Unit = {},
+    onPretendProChange: (Boolean) -> Unit = {},
+    onPrivacyOptions: () -> Unit = {},
+) {
     val context = LocalContext.current
     var language by remember { mutableStateOf(AppLanguage.selected()) }
     var voiceMissing by remember { mutableStateOf(false) }
@@ -92,7 +112,6 @@ fun SettingsK(settings: AppSettings, onSettingsChange: (AppSettings) -> Unit, on
         voiceMissing = voiceMissing,
         onInstallVoice = { installVoice(context) },
         settings = settings,
-        debuggable = remember { isDebuggable(context) },
         versionName = BuildConfig.VERSION_NAME,
         showDeveloper = BuildConfig.DEBUG,
         onSettingsChange = onSettingsChange,
@@ -104,6 +123,16 @@ fun SettingsK(settings: AppSettings, onSettingsChange: (AppSettings) -> Unit, on
             }
         },
         onTestCrash = { throw RuntimeException("Test crash from IWT Settings") },
+        pro = pro,
+        onOpenPaywall = onOpenPaywall,
+        onManageSubscription = {
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(manageSubscriptionUrl(context.packageName))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: ActivityNotFoundException) {
+            }
+        },
+        onPretendProChange = onPretendProChange,
+        onPrivacyOptions = onPrivacyOptions,
     )
 }
 
@@ -118,7 +147,6 @@ private fun installVoice(context: Context) {
 @Composable
 fun SettingsKContent(
     settings: AppSettings,
-    debuggable: Boolean,
     versionName: String,
     showDeveloper: Boolean,
     onSettingsChange: (AppSettings) -> Unit,
@@ -129,9 +157,13 @@ fun SettingsKContent(
     onLanguageChange: (AppLanguage) -> Unit = {},
     voiceMissing: Boolean = false,
     onInstallVoice: () -> Unit = {},
+    pro: SettingsProState = SettingsProState(),
+    onOpenPaywall: () -> Unit = {},
+    onManageSubscription: () -> Unit = {},
+    onPretendProChange: (Boolean) -> Unit = {},
+    onPrivacyOptions: () -> Unit = {},
 ) {
     val c = IwtTheme.colors
-    var proDialog by remember { mutableStateOf(false) }
     var languageDialog by remember { mutableStateOf(false) }
 
     Column(
@@ -167,6 +199,25 @@ fun SettingsKContent(
             if (voiceMissing) VoiceMissingNote(onInstallVoice)
             SwitchRow(R.string.settings_vibration, R.string.settings_vibration_sub, settings.hapticEnabled) { onSettingsChange(settings.copy(hapticEnabled = it)) }
 
+            Head(R.string.settings_pro_row)
+            if (pro.isPro) {
+                InfoRow(
+                    stringResource(R.string.settings_pro_row),
+                    null,
+                    stringResource(when (pro.plan) {
+                        ProPlan.YEARLY -> R.string.settings_pro_active_yearly
+                        ProPlan.MONTHLY -> R.string.settings_pro_active_monthly
+                        ProPlan.LIFETIME -> R.string.settings_pro_active_lifetime
+                        null -> R.string.settings_pro_active
+                    }),
+                )
+                if (pro.canManage) {
+                    InfoRow(stringResource(R.string.settings_pro_manage), stringResource(R.string.settings_pro_manage_sub), null, onClick = onManageSubscription, chevron = true)
+                }
+            } else {
+                InfoRow(stringResource(R.string.settings_pro_get), stringResource(R.string.settings_pro_get_sub), null, onClick = onOpenPaywall, chevron = true)
+            }
+
             Head(R.string.settings_head_look)
             InfoRow(
                 stringResource(R.string.settings_language),
@@ -178,28 +229,25 @@ fun SettingsKContent(
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 IwtThemeName.entries.forEach { name ->
                     ThemeTile(name, selected = settings.themeName == name, modifier = Modifier.weight(1f)) {
-                        when (themeTapResult(name, debuggable)) {
+                        when (themeTapResult(name, pro.isPro)) {
                             ThemeTapResult.APPLY -> onSettingsChange(settings.copy(themeName = name))
-                            ThemeTapResult.SHOW_PRO_DIALOG -> proDialog = true
+                            ThemeTapResult.OPEN_PAYWALL -> onOpenPaywall()
                         }
                     }
                 }
-            }
-            if (debuggable) {
-                Text(
-                    stringResource(R.string.settings_theme_debug_caption),
-                    style = TextStyle(fontFamily = IwtSans, fontSize = 12.sp, color = c.muted),
-                    modifier = Modifier.padding(top = 8.dp),
-                )
             }
 
             Head(R.string.settings_head_about)
             InfoRow(stringResource(R.string.settings_version), null, versionName)
             InfoRow(stringResource(R.string.settings_privacy), stringResource(R.string.settings_privacy_sub), null)
+            if (pro.privacyOptions) {
+                InfoRow(stringResource(R.string.settings_privacy_choices), stringResource(R.string.settings_privacy_choices_sub), null, onClick = onPrivacyOptions, chevron = true)
+            }
             InfoRow(stringResource(R.string.settings_rate), stringResource(R.string.settings_rate_sub), null, onClick = onRate, chevron = true)
 
             if (showDeveloper) {
                 Head(R.string.settings_dev_title)
+                SwitchRow(R.string.settings_dev_pretend, R.string.settings_dev_pretend_sub, pro.pretendPro, onPretendProChange)
                 Box(
                     Modifier.padding(top = 10.dp).fillMaxWidth().height(IwtDimens.secondaryButtonHeight).clip(IwtCorners.button)
                         .border(1.5.dp, c.red, IwtCorners.button)
@@ -248,24 +296,6 @@ fun SettingsKContent(
                     modifier = Modifier.heightIn(min = IwtDimens.minTouch),
                     colors = ButtonDefaults.textButtonColors(contentColor = c.ink),
                 ) { Text(stringResource(R.string.settings_cancel), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)) }
-            },
-        )
-    }
-
-    if (proDialog) {
-        AlertDialog(
-            onDismissRequest = { proDialog = false },
-            containerColor = c.background,
-            titleContentColor = c.ink,
-            textContentColor = c.muted,
-            title = { Text(stringResource(R.string.settings_pro_title), style = TextStyle(fontFamily = IwtSerif, fontSize = 20.sp)) },
-            text = { Text(stringResource(R.string.settings_pro_body), style = TextStyle(fontFamily = IwtSans, fontSize = 15.sp)) },
-            confirmButton = {
-                TextButton(
-                    onClick = { proDialog = false },
-                    modifier = Modifier.heightIn(min = IwtDimens.minTouch),
-                    colors = ButtonDefaults.textButtonColors(contentColor = c.ink),
-                ) { Text(stringResource(R.string.settings_ok), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)) }
             },
         )
     }
@@ -392,11 +422,11 @@ private val previewSettings = AppSettings(workoutDuration = 30, includeWarmUp = 
 @Preview(name = "Settings washi", widthDp = 390, heightDp = 1100)
 @Composable
 private fun SettingsWashi() = IWTTheme(IwtThemeName.WASHI) {
-    SettingsKContent(previewSettings, debuggable = true, versionName = "3.1.0", showDeveloper = true, onSettingsChange = {}, onBack = {}, onRate = {}, onTestCrash = {})
+    SettingsKContent(previewSettings, versionName = "3.1.0", showDeveloper = true, onSettingsChange = {}, onBack = {}, onRate = {}, onTestCrash = {})
 }
 
 @Preview(name = "Settings urushi", widthDp = 390, heightDp = 1100)
 @Composable
 private fun SettingsUrushi() = IWTTheme(IwtThemeName.URUSHI) {
-    SettingsKContent(previewSettings.copy(themeName = IwtThemeName.URUSHI), debuggable = false, versionName = "3.1.0", showDeveloper = false, onSettingsChange = {}, onBack = {}, onRate = {}, onTestCrash = {})
+    SettingsKContent(previewSettings.copy(themeName = IwtThemeName.URUSHI), pro = SettingsProState(isPro = true, plan = ProPlan.YEARLY, canManage = true), versionName = "3.1.0", showDeveloper = false, onSettingsChange = {}, onBack = {}, onRate = {}, onTestCrash = {})
 }

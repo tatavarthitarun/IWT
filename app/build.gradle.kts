@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -8,6 +9,16 @@ plugins {
     id("org.jetbrains.kotlin.kapt")
     alias(libs.plugins.google.firebase.crashlytics)
 }
+
+// Release AdMob ids come from local.properties or gradle.properties (never committed). Missing = Google test ids + warning.
+val localProps = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+fun secretProp(name: String): String? =
+    (localProps.getProperty(name) ?: providers.gradleProperty(name).orNull)?.trim()?.takeIf { it.isNotEmpty() }
+
+val testAdmobAppId = "ca-app-pub-3940256099942544~3347511713"
+val testBannerId = "ca-app-pub-3940256099942544/9214589741"
 
 android {
     namespace = "com.tatav.iwt"
@@ -31,8 +42,21 @@ android {
             // Installs next to the Play Store app, so test builds never touch real walk history.
             applicationIdSuffix = ".debug"
             resValue("string", "app_name", "IWT debug")
+            // Google's public test ids: safe to click, never earn money.
+            manifestPlaceholders["admobAppId"] = testAdmobAppId
+            buildConfigField("String", "AD_UNIT_HOME", "\"$testBannerId\"")
+            buildConfigField("String", "AD_UNIT_WALK", "\"$testBannerId\"")
         }
         release {
+            val appId = secretProp("IWT_ADMOB_APP_ID")
+            val home = secretProp("IWT_AD_UNIT_HOME")
+            val walk = secretProp("IWT_AD_UNIT_WALK")
+            if (appId == null || home == null || walk == null) {
+                logger.warn("WARNING: IWT_ADMOB_APP_ID / IWT_AD_UNIT_HOME / IWT_AD_UNIT_WALK missing: release build uses Google TEST ad ids. Do not upload this to Play.")
+            }
+            manifestPlaceholders["admobAppId"] = appId ?: testAdmobAppId
+            buildConfigField("String", "AD_UNIT_HOME", "\"${home ?: testBannerId}\"")
+            buildConfigField("String", "AD_UNIT_WALK", "\"${walk ?: testBannerId}\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -102,6 +126,11 @@ dependencies {
     implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.googleid)
     implementation(libs.firebase.crashlytics)
+
+    // Money: Play Billing, AdMob, consent (UMP)
+    implementation(libs.play.billing.ktx)
+    implementation(libs.play.services.ads)
+    implementation(libs.ump)
 
     // Testing libraries
     testImplementation(libs.junit)

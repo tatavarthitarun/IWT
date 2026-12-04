@@ -80,6 +80,7 @@ fun HomeK(
     onStartWalk: () -> Unit,
     onShowHistory: () -> Unit,
     onShowSettings: () -> Unit,
+    adSlot: @Composable () -> Unit = {},
 ) {
     val ui by viewModel.uiState.collectAsState()
     val settings by viewModel.settings.collectAsState()
@@ -102,6 +103,7 @@ fun HomeK(
         onStartWalk = onStartWalk,
         onShowHistory = onShowHistory,
         onShowSettings = onShowSettings,
+        adSlot = adSlot,
     )
 }
 
@@ -112,10 +114,13 @@ fun HomeKContent(
     onStartWalk: () -> Unit,
     onShowHistory: () -> Unit,
     onShowSettings: () -> Unit,
+    /** Free users: a small banner pinned under the scrolling content. Takes no space when empty. */
+    adSlot: @Composable () -> Unit = {},
 ) {
     val c = IwtTheme.colors
+    Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding()) {
     Column(
-        Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding()
+        Modifier.weight(1f).fillMaxWidth()
             .verticalScroll(rememberScrollState()).padding(horizontal = IwtDimens.screenPadding, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -130,6 +135,8 @@ fun HomeKContent(
         Hairline()
         WeekSection(state)
         StatsRow(state)
+    }
+    adSlot()
     }
 }
 

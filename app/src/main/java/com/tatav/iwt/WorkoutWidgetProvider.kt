@@ -70,7 +70,7 @@ class WorkoutWidgetProvider : AppWidgetProvider() {
         when (intent.action) {
             ACTION_START_WORKOUT -> {
                 Log.d(TAG, "Widget: Start workout requested")
-                val mainIntent = Intent(context, MainActivity::class.java).apply {
+                val mainIntent = Intent(context, IwtActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                     putExtra("start_workout", true)
                 }
@@ -78,7 +78,7 @@ class WorkoutWidgetProvider : AppWidgetProvider() {
             }
             ACTION_PAUSE_WORKOUT -> {
                 Log.d(TAG, "Widget: Pause workout requested")
-                val mainIntent = Intent(context, MainActivity::class.java).apply {
+                val mainIntent = Intent(context, IwtActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                     putExtra("pause_workout", true)
                 }
@@ -86,7 +86,7 @@ class WorkoutWidgetProvider : AppWidgetProvider() {
             }
             ACTION_RESUME_WORKOUT -> {
                 Log.d(TAG, "Widget: Resume workout requested")
-                val mainIntent = Intent(context, MainActivity::class.java).apply {
+                val mainIntent = Intent(context, IwtActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                     putExtra("resume_workout", true)
                 }
@@ -94,7 +94,7 @@ class WorkoutWidgetProvider : AppWidgetProvider() {
             }
             ACTION_STOP_WORKOUT -> {
                 Log.d(TAG, "Widget: Stop workout requested")
-                val mainIntent = Intent(context, MainActivity::class.java).apply {
+                val mainIntent = Intent(context, IwtActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                     putExtra("stop_workout", true)
                 }
@@ -102,7 +102,7 @@ class WorkoutWidgetProvider : AppWidgetProvider() {
             }
             "com.tatav.iwt.QUICK_START" -> {
                 Log.d(TAG, "Widget: Quick Start requested")
-                val mainIntent = Intent(context, MainActivity::class.java).apply {
+                val mainIntent = Intent(context, IwtActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                     putExtra("start_workout", true)
                 }
@@ -194,7 +194,7 @@ class WorkoutWidgetProvider : AppWidgetProvider() {
         views.setOnClickPendingIntent(R.id.widget_quick_start, getPendingSelfIntent(context, "com.tatav.iwt.QUICK_START"))
 
         // Add click to open app
-        val openAppIntent = Intent(context, MainActivity::class.java).apply {
+        val openAppIntent = Intent(context, IwtActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val openAppPendingIntent = PendingIntent.getActivity(

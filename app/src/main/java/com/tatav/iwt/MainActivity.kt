@@ -148,6 +148,12 @@ import com.tatav.iwt.ui.k.newGates
 import com.tatav.iwt.ui.k.parseGateIds
 import com.tatav.iwt.ui.k.planGates
 import com.tatav.iwt.ui.k.OnboardingK
+import com.tatav.iwt.ads.AdBanner
+import com.tatav.iwt.billing.LauncherIconSwitcher
+import com.tatav.iwt.billing.ProPlan
+import com.tatav.iwt.billing.themeAfterLapse
+import com.tatav.iwt.ui.k.PaywallK
+import com.tatav.iwt.ui.k.SettingsProState
 import com.tatav.iwt.ui.k.SplashK
 import com.tatav.iwt.ui.k.bestStreakOf
 import com.tatav.iwt.ui.theme.IwtTheme
@@ -224,7 +230,7 @@ suspend fun saveSettings(context: Context, settings: AppSettings) {
     }
 }
 
-class MainActivity : AppCompatActivity() {
+open class IwtActivity : AppCompatActivity() {
     private lateinit var integrityManager: IntegrityManager
     private var viewModelRef: WorkoutViewModel? = null
 
@@ -235,6 +241,9 @@ class MainActivity : AppCompatActivity() {
 
         integrityManager = IntegrityManager(this)
         enableEdgeToEdge()
+        val iwtApp = application as IwtApplication
+        val pro = iwtApp.proRepository
+        val ads = iwtApp.adsManager
 
         setContent {
             val context = LocalContext.current
@@ -266,7 +275,29 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            IWTTheme(themeName = settings.themeName, darkTheme = isDarkMode) {
+            // Pro state: Play (cached offline) or the debug Pretend Pro switch.
+            val isPro by pro.isPro.collectAsState()
+            val proReady by pro.ready.collectAsState()
+            val entitlement by pro.entitlement.collectAsState()
+            val pretendPro by pro.pretendPro.collectAsState()
+            val canRequestAds by ads.canRequestAds.collectAsState()
+            val privacyOptions by ads.privacyOptionsRequired.collectAsState()
+            val showAds = proReady && !isPro && canRequestAds
+
+            // Pro lapsed while a Pro theme was chosen: go back to Washi.
+            LaunchedEffect(proReady, isPro, settings.themeName) {
+                if (proReady && themeAfterLapse(settings.themeName, isPro, { it.isPro }, IwtThemeName.WASHI) != settings.themeName) {
+                    viewModel.updateSettings(settings.copy(themeName = IwtThemeName.WASHI))
+                }
+            }
+            // Consent first, then ads. Pro users never see the consent form or load ads.
+            LaunchedEffect(proReady, isPro) {
+                if (proReady && !isPro) ads.gatherConsent(this@IwtActivity)
+            }
+            // Until Play has answered, keep showing the saved theme instead of flashing Washi.
+            val shownTheme = themeAfterLapse(settings.themeName, isPro || !proReady, { it.isPro }, IwtThemeName.WASHI)
+
+            IWTTheme(themeName = shownTheme, darkTheme = isDarkMode) {
                 // Status/navigation bar icons follow the theme (Urushi is dark).
                 val view = LocalView.current
                 val darkTheme = IwtTheme.colors.isDark
@@ -304,7 +335,10 @@ class MainActivity : AppCompatActivity() {
                             val walkStats by viewModel.uiState.collectAsState()
                             val walkSummary by viewModel.walkSummary.collectAsState()
                             when (engineState.status) {
-                                EngineStatus.RUNNING, EngineStatus.PAUSED -> WalkK(viewModel)
+                                EngineStatus.RUNNING, EngineStatus.PAUSED -> WalkK(
+                                    viewModel,
+                                    adSlot = { AdBanner(BuildConfig.AD_UNIT_WALK, enabled = showAds) },
+                                )
                                 EngineStatus.FINISHED -> FinishK(viewModel)
                                 EngineStatus.IDLE -> {
                                     val gate = pendingGate
@@ -322,7 +356,8 @@ class MainActivity : AppCompatActivity() {
                                             viewModel = viewModel,
                                             onStartWalk = { requestNotificationPermission() },
                                             onShowHistory = { navController.navigate("history") },
-                                            onShowSettings = { navController.navigate("settings") }
+                                            onShowSettings = { navController.navigate("settings") },
+                                            adSlot = { AdBanner(BuildConfig.AD_UNIT_HOME, enabled = showAds) },
                                         )
                                     }
                                 }
@@ -349,8 +384,22 @@ class MainActivity : AppCompatActivity() {
                             SettingsK(
                                 settings = settingsState,
                                 onSettingsChange = viewModel::updateSettings,
-                                onBack = { navController.popBackStack() }
+                                onBack = { navController.popBackStack() },
+                                pro = SettingsProState(
+                                    isPro = isPro,
+                                    plan = entitlement.plan,
+                                    canManage = entitlement.isPro && entitlement.plan != ProPlan.LIFETIME,
+                                    pretendPro = pretendPro,
+                                    privacyOptions = privacyOptions,
+                                ),
+                                onOpenPaywall = { navController.navigate("paywall") },
+                                onPretendProChange = pro::setPretendPro,
+                                onPrivacyOptions = { ads.showPrivacyOptions(this@IwtActivity) },
                             )
+                        }
+                        composable("paywall") {
+                            LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("paywall") }
+                            PaywallK(repo = pro, onClose = { navController.popBackStack() })
                         }
                     }
                 }
@@ -419,7 +468,32 @@ class MainActivity : AppCompatActivity() {
         handleWidgetIntents(intent)
     }
 
+    /**
+     * The launcher icon follows Pro, but switching it makes Android close the screen that was started from the
+     * old icon. So it only happens when the app has gone to the background, and never during a walk.
+     */
+    override fun onStop() {
+        super.onStop()
+        val pro = (application as IwtApplication).proRepository
+        val walking = WorkoutEngine.shared.state.value.status.let { it == EngineStatus.RUNNING || it == EngineStatus.PAUSED }
+        if (!isChangingConfigurations && pro.ready.value && !walking) {
+            LauncherIconSwitcher.apply(applicationContext, pro.isPro.value)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Restore: ask Play again what this account owns.
+        (application as IwtApplication).proRepository.onAppResumed()
+    }
+
 }
+
+/**
+ * Kept only so older code and tests that name `MainActivity` still compile. The real screen is [IwtActivity];
+ * the launcher entry called com.tatav.iwt.MainActivity is an activity-alias in the manifest.
+ */
+class MainActivity : IwtActivity()
 
 data class UserStats(
     val dailyStreak: Int = 0,

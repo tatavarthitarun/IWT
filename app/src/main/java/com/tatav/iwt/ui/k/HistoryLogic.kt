@@ -70,14 +70,11 @@ fun isCompletedNote(notes: String?): Boolean = notes?.contains("Workout complete
 fun hoursAndMinutes(totalMinutes: Int): Pair<Int, Int> = totalMinutes.coerceAtLeast(0).let { it / 60 to it % 60 }
 
 /** What happens when someone taps a theme tile. */
-enum class ThemeTapResult { APPLY, SHOW_PRO_DIALOG }
+enum class ThemeTapResult { APPLY, OPEN_PAYWALL }
 
-/**
- * Until billing exists: Washi is always selectable. Pro themes can be selected in debuggable builds
- * (for testing); in release builds they show the "coming soon" dialog and the theme does not change.
- */
-fun themeTapResult(theme: IwtThemeName, debuggable: Boolean): ThemeTapResult =
-    if (!theme.isPro || debuggable) ThemeTapResult.APPLY else ThemeTapResult.SHOW_PRO_DIALOG
+/** Washi is always selectable. Urushi and Sakura need Pro; without it the tap opens the paywall. */
+fun themeTapResult(theme: IwtThemeName, isPro: Boolean): ThemeTapResult =
+    if (!theme.isPro || isPro) ThemeTapResult.APPLY else ThemeTapResult.OPEN_PAYWALL
 
 /**
  * The day a gate was first reached, from the dates of all saved walks (one entry per walk, any order).
