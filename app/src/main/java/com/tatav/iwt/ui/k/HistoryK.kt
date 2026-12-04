@@ -2,6 +2,7 @@ package com.tatav.iwt.ui.k
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -58,8 +59,8 @@ import androidx.compose.ui.unit.sp
 import com.tatav.iwt.R
 import com.tatav.iwt.data.WorkoutHistoryViewModel
 import com.tatav.iwt.ui.components.Torii
-import com.tatav.iwt.ui.history.shareWorkoutToSocialMedia
 import com.tatav.iwt.ui.theme.IWTTheme
+import com.tatav.iwt.ui.theme.IwtCorners
 import com.tatav.iwt.ui.theme.IwtDimens
 import com.tatav.iwt.ui.theme.IwtFixedColors
 import com.tatav.iwt.ui.theme.IwtSans
@@ -90,6 +91,7 @@ data class HistoryWalk(
 fun HistoryK(viewModel: WorkoutHistoryViewModel, onBack: () -> Unit, onChanged: () -> Unit = {}) {
     val sessions by viewModel.sessions.collectAsState()
     val context = LocalContext.current
+    val colors = IwtTheme.colors
     LaunchedEffect(Unit) { viewModel.loadHistory() }
     val walks = remember(sessions) {
         sessions.map {
@@ -106,7 +108,14 @@ fun HistoryK(viewModel: WorkoutHistoryViewModel, onBack: () -> Unit, onChanged: 
         walks = walks,
         now = LocalDateTime.now(),
         onBack = onBack,
-        onShare = { id -> sessions.firstOrNull { it.id == id }?.let { shareWorkoutToSocialMedia(context, it) } },
+        onShare = { id ->
+            // same K card as the Finish screen; streak = days in a row as of that walk's own date
+            walks.firstOrNull { it.id == id }?.let { w ->
+                val date = w.at.toLocalDate()
+                val streak = streakAsOf(walks.map { it.at.toLocalDate() }, date)
+                shareFinishCard(context, colors, ShareCardData(w.minutes, w.rounds, streak, date))
+            }
+        },
         onDelete = { id ->
             sessions.firstOrNull { it.id == id }?.let {
                 viewModel.deleteSession(it)
@@ -131,6 +140,9 @@ fun HistoryKContent(
     val progress = remember(walks, today) { gateProgress(walks.size, currentStreakOf(dates, today), earned) }
     val groups = remember(walks) { groupByMonth(walks) { it.at.toLocalDate() } }
     var pendingDelete by remember { mutableStateOf<Long?>(null) }
+    var openGate by remember { mutableStateOf<Milestone?>(null) }
+    val allDates = remember(walks) { walks.map { it.at.toLocalDate() } }
+    val streakNow = remember(dates, today) { currentStreakOf(dates, today) }
 
     Box(Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding()) {
         LazyColumn(
@@ -152,7 +164,7 @@ fun HistoryKContent(
                 item { Box(Modifier.padding(horizontal = IwtDimens.screenPadding, vertical = 16.dp)) { StatsBlock(walks, dates) } }
                 item { Box(Modifier.padding(horizontal = IwtDimens.screenPadding)) { MonthCalendar(YearMonth.from(today), today, dates) } }
             }
-            item { Box(Modifier.padding(horizontal = IwtDimens.screenPadding, vertical = 20.dp)) { GatePath(earned, progress) } }
+            item { Box(Modifier.padding(horizontal = IwtDimens.screenPadding, vertical = 20.dp)) { GatePath(earned, progress, onGate = { openGate = it }) } }
             if (walks.isEmpty()) {
                 item { EmptyState() }
             } else {
@@ -173,6 +185,24 @@ fun HistoryKContent(
                     item(key = "gap-$month") { Spacer(Modifier.height(12.dp)) }
                 }
             }
+        }
+    }
+
+    openGate?.let { m ->
+        if (m in earned) {
+            BackHandler { openGate = null }
+            val reached = gateReachedDate(m, allDates) ?: today
+            Box(Modifier.fillMaxSize()) {
+                GateK(
+                    milestone = m,
+                    walks = walks.size,
+                    streak = streakNow,
+                    date = reached,
+                    onContinue = { openGate = null },
+                )
+            }
+        } else {
+            LockedGateSheet(m, gateUnlockOf(m, walks.size, streakNow), onDismiss = { openGate = null })
         }
     }
 
@@ -304,7 +334,7 @@ private fun gateLabelRes(m: Milestone) = when (m) {
 }
 
 @Composable
-private fun GatePath(earned: Set<Milestone>, progress: GateProgress) {
+private fun GatePath(earned: Set<Milestone>, progress: GateProgress, onGate: (Milestone) -> Unit) {
     val c = IwtTheme.colors
     val prefix = Milestone.entries.takeWhile { it in earned }.size
     Column {
@@ -335,16 +365,11 @@ private fun GatePath(earned: Set<Milestone>, progress: GateProgress) {
                         GateState.LOCKED -> if (c.isDark) c.line2 else IwtFixedColors.ToriiFuture
                     }
                     val label = stringResource(gateLabelRes(m))
-                    val desc = stringResource(
-                        when (state) {
-                            GateState.EARNED -> R.string.history_gate_earned
-                            GateState.NEXT -> R.string.history_gate_next
-                            GateState.LOCKED -> R.string.history_gate_locked
-                        },
-                        label,
-                    )
+                    val desc = stringResource(if (state == GateState.EARNED) R.string.gate_a11y_reached else R.string.gate_a11y_locked, m.seal)
                     Column(
-                        Modifier.width(56.dp).semantics(mergeDescendants = true) { contentDescription = desc },
+                        Modifier.width(56.dp).heightIn(min = IwtDimens.minTouch).clip(IwtCorners.button)
+                            .clickable(role = Role.Button, onClick = { onGate(m) })
+                            .semantics(mergeDescendants = true) { contentDescription = desc },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {

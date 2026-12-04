@@ -135,6 +135,6 @@ private fun drawToriiShape(cv: Canvas, paint: Paint) {
     cv.drawPath(pillars, paint)
 }
 
-fun shareGateCard(context: Context, colors: IwtColors, milestone: Milestone) {
-    shareBitmapPng(context, "iwt_gate_share.png", "GateShare") { renderGateShareCard(colors, milestone, LocalDate.now()) }
+fun shareGateCard(context: Context, colors: IwtColors, milestone: Milestone, date: LocalDate = LocalDate.now()) {
+    shareBitmapPng(context, "iwt_gate_share.png", "GateShare") { renderGateShareCard(colors, milestone, date) }
 }

@@ -55,7 +55,7 @@ import com.tatav.iwt.ui.theme.IwtSerif
 import com.tatav.iwt.ui.theme.IwtTheme
 import com.tatav.iwt.ui.theme.IwtThemeName
 
-@StringRes private fun titleRes(m: Milestone) = when (m) {
+@StringRes internal fun titleRes(m: Milestone) = when (m) {
     Milestone.HATSU -> R.string.gate_title_1
     Milestone.NANA -> R.string.gate_title_2
     Milestone.TSUKI -> R.string.gate_title_3
@@ -63,7 +63,7 @@ import com.tatav.iwt.ui.theme.IwtThemeName
     Milestone.HYAKU -> R.string.gate_title_5
 }
 
-@StringRes private fun meaningRes(m: Milestone) = when (m) {
+@StringRes internal fun meaningRes(m: Milestone) = when (m) {
     Milestone.HATSU -> R.string.gate_meaning_1
     Milestone.NANA -> R.string.gate_meaning_2
     Milestone.TSUKI -> R.string.gate_meaning_3
@@ -87,7 +87,7 @@ import com.tatav.iwt.ui.theme.IwtThemeName
  * [walks] is the total saved walks now, [streak] the current days in a row.
  */
 @Composable
-fun GateK(milestone: Milestone, walks: Int, streak: Int = 0, onContinue: () -> Unit) {
+fun GateK(milestone: Milestone, walks: Int, streak: Int = 0, date: java.time.LocalDate = java.time.LocalDate.now(), onContinue: () -> Unit) {
     val c = IwtTheme.colors
     val context = androidx.compose.ui.platform.LocalContext.current
     val reduceMotion = rememberReduceMotion()
@@ -182,7 +182,7 @@ fun GateK(milestone: Milestone, walks: Int, streak: Int = 0, onContinue: () -> U
             Box(
                 Modifier.fillMaxWidth().height(IwtDimens.secondaryButtonHeight).clip(IwtCorners.button)
                     .border(1.5.dp, c.ink, IwtCorners.button)
-                    .clickable(role = Role.Button, onClick = { shareGateCard(context, c, milestone) }),
+                    .clickable(role = Role.Button, onClick = { shareGateCard(context, c, milestone, date) }),
                 contentAlignment = Alignment.Center,
             ) { Text(stringResource(R.string.finish_share), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, letterSpacing = 1.sp, color = c.ink)) }
             Spacer(Modifier.height(12.dp))
@@ -197,12 +197,12 @@ fun GateK(milestone: Milestone, walks: Int, streak: Int = 0, onContinue: () -> U
 
 @Preview(name = "Gate washi", widthDp = 390, heightDp = 844)
 @Composable
-private fun GateWashi() = IWTTheme(IwtThemeName.WASHI) { GateK(Milestone.NANA, 7, 7, {}) }
+private fun GateWashi() = IWTTheme(IwtThemeName.WASHI) { GateK(Milestone.NANA, 7, 7, onContinue = {}) }
 
 @Preview(name = "Gate urushi", widthDp = 390, heightDp = 844)
 @Composable
-private fun GateUrushi() = IWTTheme(IwtThemeName.URUSHI) { GateK(Milestone.GOJU, 50, 3, {}) }
+private fun GateUrushi() = IWTTheme(IwtThemeName.URUSHI) { GateK(Milestone.GOJU, 50, 3, onContinue = {}) }
 
 @Preview(name = "Gate sakura", widthDp = 390, heightDp = 844)
 @Composable
-private fun GateSakura() = IWTTheme(IwtThemeName.SAKURA) { GateK(Milestone.HATSU, 1, 1, {}) }
+private fun GateSakura() = IWTTheme(IwtThemeName.SAKURA) { GateK(Milestone.HATSU, 1, 1, onContinue = {}) }

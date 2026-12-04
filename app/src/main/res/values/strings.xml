@@ -165,6 +165,23 @@
     <string name="gate_unit_days">%1$d days in a row</string>
     <string name="gate_to_go">%1$d to go</string>
     <string name="gate_continue">Continue</string>
+    <string name="gate_a11y_reached">Gate %1$s, reached</string>
+    <string name="gate_a11y_locked">Gate %1$s, locked</string>
+    <string name="gate_sheet_unlock_title">How to unlock it</string>
+    <string name="gate_sheet_progress_title">Your progress</string>
+    <string name="gate_sheet_why_title">Why it matters</string>
+    <string name="gate_unlock_first">Finish your first walk</string>
+    <string name="gate_unlock_streak">Walk %1$d days in a row</string>
+    <string name="gate_unlock_walks">Complete %1$d walks</string>
+    <string name="gate_progress_first">0 of 1 walk</string>
+    <string name="gate_progress_streak">%1$d of %2$d days in a row</string>
+    <string name="gate_progress_walks">%1$d of %2$d walks</string>
+    <string name="gate_why_1">Starting is the hardest step. You only need to begin once. Every walk after this gets easier to start.</string>
+    <string name="gate_why_2">A week of walking is where a habit starts to form. After seven days, going out begins to feel normal.</string>
+    <string name="gate_why_3">Researchers at Shinshu University in Japan (Nose and team) followed people doing interval walking at least 4 times a week for about 5 months. They saw better fitness and lower blood pressure. A full month means your habit is real.</string>
+    <string name="gate_why_4">Fifty walks is a lot of time on your feet. Regular walking is good for your heart, your legs and your mood.</string>
+    <string name="gate_why_5">One hundred walks means walking is part of your life. Gains in fitness build up slowly, and steady walking over many months is how they come.</string>
+    <string name="gate_got_it">Got it</string>
 
     <!-- History (K) -->
     <string name="history_title">Your walks</string>

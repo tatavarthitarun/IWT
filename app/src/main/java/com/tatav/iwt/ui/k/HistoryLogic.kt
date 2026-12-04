@@ -78,3 +78,43 @@ enum class ThemeTapResult { APPLY, SHOW_PRO_DIALOG }
  */
 fun themeTapResult(theme: IwtThemeName, debuggable: Boolean): ThemeTapResult =
     if (!theme.isPro || debuggable) ThemeTapResult.APPLY else ThemeTapResult.SHOW_PRO_DIALOG
+
+/**
+ * The day a gate was first reached, from the dates of all saved walks (one entry per walk, any order).
+ * First walk: date of the earliest walk. Count gates: date of the Nth walk. Streak gates: the first day
+ * on which the run of consecutive walking days hit the threshold. Null if not reached.
+ */
+fun gateReachedDate(m: Milestone, walkDates: Collection<LocalDate>): LocalDate? {
+    val sorted = walkDates.sorted()
+    return when (m.kind) {
+        GateKind.FIRST_WALK -> sorted.firstOrNull()
+        GateKind.TOTAL_WALKS -> sorted.getOrNull(m.threshold - 1)
+        GateKind.DAYS_IN_A_ROW -> {
+            var run = 0
+            var prev: LocalDate? = null
+            var found: LocalDate? = null
+            for (d in sorted.distinct()) {
+                run = if (prev != null && prev.plusDays(1) == d) run + 1 else 1
+                prev = d
+                if (run >= m.threshold) { found = d; break }
+            }
+            found
+        }
+    }
+}
+
+/** Days in a row as it stood on [date]: only walks up to and including that day count. */
+fun streakAsOf(walkDates: Collection<LocalDate>, date: LocalDate): Int =
+    currentStreakOf(walkDates.filter { !it.isAfter(date) }, date)
+
+/** "have of need" for a locked gate. [isStreak] picks the wording (days in a row or walks). */
+data class GateUnlock(val have: Int, val need: Int, val isStreak: Boolean) {
+    /** Share of the way there, 0..1. */
+    val fraction: Float get() = if (need <= 0) 1f else (have.toFloat() / need).coerceIn(0f, 1f)
+}
+
+fun gateUnlockOf(m: Milestone, walkCount: Int, currentStreak: Int): GateUnlock {
+    val streak = m.kind == GateKind.DAYS_IN_A_ROW
+    val have = if (streak) currentStreak else walkCount
+    return GateUnlock(have.coerceIn(0, m.threshold), m.threshold, streak)
+}

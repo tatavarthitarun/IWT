@@ -48,22 +48,22 @@ fun renderShareCard(c: IwtColors, data: ShareCardData): Bitmap {
     val sun = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = red }
     cv.drawCircle(w * 0.70f, 470f, 130f, sun)
 
-    // line Fuji: flat-topped cone with a snow cap line, sitting on a ground line
+    // line Fuji: same shape as the splash FujiLine (260×62 box, pointed peak, zig-zag snow line)
     val groundY = 760f
     val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = 7f; color = ink
         strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
     }
+    fun fx(x: Float) = 120f + x * (840f / 260f)
+    fun fy(y: Float) = groundY - (60f - y) * (360f / 57f)
     val fuji = Path().apply {
-        moveTo(120f, groundY)
-        cubicTo(300f, groundY - 40f, 400f, 470f, 470f, 430f)
-        lineTo(610f, 430f)
-        cubicTo(680f, 470f, 780f, groundY - 40f, 960f, groundY)
+        moveTo(fx(0f), fy(60f)); lineTo(fx(120f), fy(8f))
+        quadTo(fx(130f), fy(3f), fx(140f), fy(8f)); lineTo(fx(260f), fy(60f))
     }
     cv.drawPath(fuji, line)
     val cap = Path().apply {
-        moveTo(470f, 430f)
-        lineTo(505f, 478f); lineTo(540f, 450f); lineTo(575f, 482f); lineTo(610f, 430f)
+        moveTo(fx(104f), fy(15f)); lineTo(fx(114f), fy(22f)); lineTo(fx(122f), fy(16f)); lineTo(fx(130f), fy(23f))
+        lineTo(fx(138f), fy(16f)); lineTo(fx(146f), fy(22f)); lineTo(fx(156f), fy(15f))
     }
     cv.drawPath(cap, line)
     cv.drawLine(80f, groundY, w - 80f, groundY, line.apply { strokeWidth = 4f })
