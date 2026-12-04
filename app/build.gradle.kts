@@ -27,6 +27,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Installs next to the Play Store app, so test builds never touch real walk history.
+            applicationIdSuffix = ".debug"
+            resValue("string", "app_name", "IWT debug")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

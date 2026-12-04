@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.speech.tts.TextToSpeech
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -127,6 +126,12 @@ import com.tatav.iwt.ui.theme.StitchSuccess
 import com.tatav.iwt.ui.theme.StitchWarning
 import com.tatav.iwt.ui.theme.IWTTheme
 import com.tatav.iwt.ui.theme.IwtThemeName
+import com.tatav.iwt.workout.EngineState
+import com.tatav.iwt.workout.EngineStatus
+import com.tatav.iwt.workout.Phase
+import com.tatav.iwt.workout.WorkoutEngine
+import com.tatav.iwt.workout.WorkoutPlan
+import com.tatav.iwt.workout.WorkoutResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -190,34 +195,19 @@ suspend fun saveSettings(context: Context, settings: AppSettings) {
 }
 
 class MainActivity : ComponentActivity() {
-    private lateinit var hapticManager: HapticManager
     private lateinit var integrityManager: IntegrityManager
     private var viewModelRef: WorkoutViewModel? = null
-    private var textToSpeech: TextToSpeech? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        hapticManager = HapticManager(this)
         integrityManager = IntegrityManager(this)
-        textToSpeech = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                Log.d("MainActivity", "TextToSpeech initialized")
-            }
-        }
 
         setContent {
             val context = LocalContext.current
-            val speak: (String) -> Unit = { text ->
-                textToSpeech?.let { tts ->
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, null)
-                    }
-                }
-            }
             val navController = rememberNavController()
             val viewModel: WorkoutViewModel = viewModel(
-                factory = WorkoutViewModelFactory(speak, context)
+                factory = WorkoutViewModelFactory(context)
             )
             viewModelRef = viewModel
 
@@ -343,12 +333,6 @@ class MainActivity : ComponentActivity() {
         handleWidgetIntents(intent)
     }
 
-    override fun onDestroy() {
-        textToSpeech?.stop()
-        textToSpeech?.shutdown()
-        textToSpeech = null
-        super.onDestroy()
-    }
 }
 
 data class UserStats(
@@ -383,20 +367,20 @@ data class WorkoutUiState(
 )
 
 class WorkoutViewModelFactory(
-    private val speak: (String) -> Unit,
     private val context: Context
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(WorkoutViewModel::class.java)) {
-            @Suppress("UNCHECKED_CAST") return WorkoutViewModel(speak, context) as T
+            @Suppress("UNCHECKED_CAST") return WorkoutViewModel(context.applicationContext) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }
 }
 
 class WorkoutViewModel(
-    private val speak: (String) -> Unit = { },
-    private val context: Context? = null
+    private val context: Context? = null,
+    /** 3.1: the walk clock lives in WorkoutEngine (ticked by WorkoutNotificationService). */
+    private val engine: WorkoutEngine = WorkoutEngine.shared,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WorkoutUiState())
@@ -405,9 +389,6 @@ class WorkoutViewModel(
     private val _settings = MutableStateFlow(AppSettings())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 
-    // Audio and haptic feedback managers
-    private val audioManager = context?.let { AudioManager() }
-    private val hapticManager = context?.let { HapticManager(it) }
 
     // Initialize history repository
     private val historyRepository: WorkoutHistoryRepository? = context?.let { ctx ->
@@ -444,6 +425,65 @@ class WorkoutViewModel(
         
         // Load user stats from database on initialization
         loadUserStatsFromDatabase()
+
+        viewModelScope.launch {
+            settings.collect {
+                engine.voiceEnabled = it.voiceEnabled
+                engine.hapticEnabled = it.hapticEnabled
+            }
+        }
+        viewModelScope.launch { engine.state.collect(::onEngineState) }
+    }
+
+    private var lastWidgetKey: Any? = null
+
+    /** Mirror the engine into the old UI state and save finished/stopped walks. */
+    private fun onEngineState(es: EngineState) {
+        val newState = when (es.status) {
+            EngineStatus.IDLE -> WorkoutState.IDLE
+            EngineStatus.RUNNING -> WorkoutState.RUNNING
+            EngineStatus.PAUSED -> WorkoutState.PAUSED
+            EngineStatus.FINISHED -> WorkoutState.FINISHED
+        }
+        val wasFinished = _uiState.value.workoutState == WorkoutState.FINISHED
+        _uiState.update { cur ->
+            when (newState) {
+                WorkoutState.IDLE -> cur.copy(
+                    workoutState = WorkoutState.IDLE,
+                    timeRemaining = settings.value.workoutDuration * 60,
+                    currentActivity = "Get Ready",
+                    motivationalQuote = if (cur.workoutState == WorkoutState.IDLE) cur.motivationalQuote
+                        else "Ready to start your journey!",
+                )
+                WorkoutState.FINISHED -> cur.copy(
+                    workoutState = WorkoutState.FINISHED, timeRemaining = 0, currentActivity = "Completed",
+                )
+                else -> {
+                    val remaining = es.remainingSec
+                    val quote = if (remaining != cur.timeRemaining && remaining % 300 == 0 && remaining > 0)
+                        motivationalQuotes.random() else cur.motivationalQuote
+                    cur.copy(
+                        workoutState = newState,
+                        timeRemaining = remaining,
+                        currentActivity = es.phase?.kind?.label ?: cur.currentActivity,
+                        motivationalQuote = quote,
+                    )
+                }
+            }
+        }
+        es.unsavedResult?.let { result ->
+            if (result.completed) saveWorkoutSession(result) else savePartialWorkout(result)
+            engine.markResultSaved(result)
+        }
+        if (newState == WorkoutState.FINISHED && !wasFinished) {
+            _uiState.update { it.copy(motivationalQuote = getMotivationalMessage()) }
+        }
+        // Widget: refresh on status/phase change and once a minute, not every second.
+        val widgetKey = listOf(es.status, es.phaseIndex, es.remainingSec / 60)
+        if (widgetKey != lastWidgetKey) {
+            lastWidgetKey = widgetKey
+            updateWidget()
+        }
     }
     
     private fun loadSettingsFromDataStore() {
@@ -644,66 +684,21 @@ class WorkoutViewModel(
         }
     }
 
-    fun getPhases(): List<Triple<Int, Int, String>> {
-        val s = settings.value
-        var start = 0
-        val phases = mutableListOf<Triple<Int, Int, String>>()
-        if (s.includeWarmUp) {
-            phases.add(Triple(start, start + 3 * 60, "Warm Up"))
-            start += 3 * 60
-        }
+    fun getPhases(): List<Triple<Int, Int, String>> = currentPlan().map { Triple(it.startSec, it.endSec, it.kind.label) }
 
-        // Fixed 3-minute intervals for alternating slow/fast walk
-        val interval = 3 * 60 // 3 minutes in seconds
-        val maxIntervals = (s.workoutDuration * 60 -
-                (if (s.includeWarmUp) 3 * 60 else 0) -
-                (if (s.includeCoolDown) 3 * 60 else 0)) / interval
-
-        repeat(maxIntervals) { index ->
-            val phaseName = if (index % 2 == 0) "Slow" else "Fast"
-            phases.add(Triple(start, start + interval, phaseName))
-            start += interval
-        }
-
-        if (s.includeCoolDown) {
-            phases.add(Triple(start, start + 3 * 60, "Cool Down"))
-        }
-        return phases
+    private fun currentPlan(): List<Phase> = settings.value.let {
+        WorkoutPlan.build(it.workoutDuration, it.includeWarmUp, it.includeCoolDown)
     }
 
     fun resetWorkout() {
         CrashlyticsHelper.log("Workout reset")
-        // Cancel any running timer first
-        timerJob?.cancel()
-        
-        val wasInProgress = _uiState.value.workoutState == WorkoutState.RUNNING || _uiState.value.workoutState == WorkoutState.PAUSED
-        
-        // Announce "End Work out" when user taps stop button (not for natural completion)
-        if (wasInProgress) {
-            val s = settings.value
-            if (s.voiceEnabled) speak("End Work out")
-            if (s.hapticEnabled) hapticManager?.vibrateOnce()
+        when (engine.state.value.status) {
+            // Ending early: the engine records the partial walk; onEngineState saves it.
+            EngineStatus.RUNNING, EngineStatus.PAUSED -> engine.stop()
+            else -> engine.reset()
         }
-        
-        // Save partial workout if it was in progress
-        if (wasInProgress) {
-            savePartialWorkout()
-        }
-        
-        _uiState.update { currentState ->
-            // Keep the user stats, only reset workout-related fields
-            currentState.copy(
-                workoutState = WorkoutState.IDLE,
-                timeRemaining = settings.value.workoutDuration * 60,
-                currentActivity = "Get Ready",
-                motivationalQuote = "Ready to start your journey!"
-            )
-        }
-        stopNotificationService()
-        updateWidget()
     }
 
-    private var timerJob: Job? = null
     private val motivationalQuotes = listOf(
         "Every step counts!",
         "You're doing great, keep it up!",
@@ -714,189 +709,22 @@ class WorkoutViewModel(
 
     fun startWorkout() {
         CrashlyticsHelper.log("Workout started")
-        val firstPhase = getPhases().firstOrNull()?.third ?: "Walk Slow"
-        _uiState.update {
-            it.copy(
-                workoutState = WorkoutState.RUNNING, currentActivity = firstPhase
-            )
-        }
         val s = settings.value
-        if (s.voiceEnabled) speak("Work out started")
-        audioManager?.playStartSound()
-        if (s.hapticEnabled) hapticManager?.vibrateForPhase(0)
-        startNotificationService()
-        startTimer()
-        updateWidget()
+        engine.voiceEnabled = s.voiceEnabled
+        engine.hapticEnabled = s.hapticEnabled
+        engine.start(currentPlan(), s.workoutDuration * 60)
+        context?.let { WorkoutNotificationService.ensureRunning(it) }
     }
 
     fun pauseWorkout() {
         CrashlyticsHelper.log("Workout paused")
-        _uiState.update { it.copy(workoutState = WorkoutState.PAUSED) }
-        val s = settings.value
-        if (s.voiceEnabled) speak("Work out paused")
-        if (s.hapticEnabled) hapticManager?.vibrateOnce()
-        timerJob?.cancel()
-        updateNotificationService()
-        updateWidget()
+        engine.pause()
     }
 
     fun resumeWorkout() {
         CrashlyticsHelper.log("Workout resumed")
-        _uiState.update { it.copy(workoutState = WorkoutState.RUNNING) }
-        startTimer()
-        updateNotificationService()
-        updateWidget()
-    }
-
-    private fun startTimer() {
-        timerJob?.cancel()
-        timerJob = viewModelScope.launch {
-            try {
-                val currentTimeRemaining = _uiState.value.timeRemaining
-                repeat(currentTimeRemaining) { secondsPassed ->
-                    if (_uiState.value.workoutState != WorkoutState.RUNNING) {
-                        return@launch
-                    }
-                    delay(1000)
-                    updateTimerState(secondsPassed + 1)
-                }
-            } catch (e: Exception) {
-                // Handle exceptions
-            } finally {
-                if (_uiState.value.timeRemaining == 0) {
-                    _uiState.update { it.copy(workoutState = WorkoutState.FINISHED) }
-                    val motivationalMessage = getMotivationalMessage()
-                    _uiState.update { it.copy(motivationalQuote = motivationalMessage) }
-                    stopNotificationService()
-                    saveWorkoutSession()
-                    updateWidget()
-                }
-            }
-        }
-    }
-
-    private fun updateTimerState(secondsPassed: Int) {
-        _uiState.update { state ->
-            val newTimeRemaining = state.timeRemaining - 1
-            val (newActivity, shouldTriggerFeedback, phaseIndex) = getActivityUpdateDynamic(newTimeRemaining)
-            Log.e("SecondsPassed", "$secondsPassed")
-            val s = settings.value
-            if (shouldTriggerFeedback) {
-                if (newTimeRemaining > 0) {
-                    if (s.voiceEnabled) speak(phaseToAnnouncement(newActivity))
-                    audioManager?.playTransitionSound()
-                    if (s.hapticEnabled) hapticManager?.vibrateForPhase(phaseIndex)
-                } else {
-                    if (s.voiceEnabled) speak("Work out completed")
-                    audioManager?.playStartSound()
-                    if (s.hapticEnabled) hapticManager?.vibrateOnce()
-                }
-            }
-
-            val newQuote =
-                if (newTimeRemaining % 300 == 0) motivationalQuotes.random() else state.motivationalQuote
-
-            state.copy(
-                timeRemaining = newTimeRemaining,
-                currentActivity = newActivity,
-                motivationalQuote = newQuote
-            )
-        }
-        updateWidget()
-        
-        // Stop the timer if time remaining reaches 0
-        if (_uiState.value.timeRemaining == 0) {
-            timerJob?.cancel()
-        }
-    }
-
-    /**
-     * Returns (current phase name, should trigger transition feedback, phase index when transitioning).
-     * phaseIndex is only meaningful when shouldVibrate is true and timeRemaining > 0 (entering that phase).
-     */
-    private fun getActivityUpdateDynamic(timeRemaining: Int): Triple<String, Boolean, Int> {
-        val total = settings.value.workoutDuration * 60
-        val elapsed = total - timeRemaining
-        val phases = getPhases()
-        var lastPhase = phases.firstOrNull()?.third ?: "Walk Slow"
-        for ((index, phaseTriple) in phases.withIndex()) {
-            val (start, end, phase) = phaseTriple
-            if (elapsed in start until end) {
-                return Triple(phase, elapsed == start, index)
-            }
-            if (elapsed >= end) {
-                lastPhase = phase
-            }
-        }
-        if (timeRemaining <= 0) return Triple("Completed", true, -1)
-        return Triple(lastPhase, false, -1)
-    }
-
-    private fun phaseToAnnouncement(phaseName: String): String = when (phaseName) {
-        "Warm Up" -> "Start Warm Up"
-        "Slow" -> "Start Slow Walk"
-        "Fast" -> "Start Fast walk"
-        "Cool Down" -> "Start Cool Down"
-        else -> "Start $phaseName"
-    }
-
-    private fun startNotificationService() {
-        context?.let { ctx ->
-            val intent = Intent(ctx, WorkoutNotificationService::class.java).apply {
-                putExtra(
-                    WorkoutNotificationService.EXTRA_TIME_REMAINING,
-                    _uiState.value.timeRemaining
-                )
-                putExtra(
-                    WorkoutNotificationService.EXTRA_CURRENT_ACTIVITY,
-                    _uiState.value.currentActivity
-                )
-                putExtra(
-                    WorkoutNotificationService.EXTRA_WORKOUT_STATE,
-                    _uiState.value.workoutState.name
-                )
-                putExtra(
-                    WorkoutNotificationService.EXTRA_WORKOUT_DURATION,
-                    settings.value.workoutDuration
-                )
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                ctx.startForegroundService(intent)
-            } else {
-                ctx.startService(intent)
-            }
-        }
-    }
-
-    private fun updateNotificationService() {
-        context?.let { ctx ->
-            val intent = Intent(ctx, WorkoutNotificationService::class.java).apply {
-                putExtra(
-                    WorkoutNotificationService.EXTRA_TIME_REMAINING,
-                    _uiState.value.timeRemaining
-                )
-                putExtra(
-                    WorkoutNotificationService.EXTRA_CURRENT_ACTIVITY,
-                    _uiState.value.currentActivity
-                )
-                putExtra(
-                    WorkoutNotificationService.EXTRA_WORKOUT_STATE,
-                    _uiState.value.workoutState.name
-                )
-                putExtra(
-                    WorkoutNotificationService.EXTRA_WORKOUT_DURATION,
-                    settings.value.workoutDuration
-                )
-            }
-            ctx.startService(intent)
-        }
-    }
-
-    private fun stopNotificationService() {
-        context?.let { ctx ->
-            val intent = Intent(ctx, WorkoutNotificationService::class.java)
-            ctx.stopService(intent)
-        }
+        engine.resume()
+        context?.let { WorkoutNotificationService.ensureRunning(it) }
     }
 
     private fun updateWidget() {
@@ -918,9 +746,7 @@ class WorkoutViewModel(
 
     override fun onCleared() {
         super.onCleared()
-        timerJob?.cancel()
-        stopNotificationService()
-        audioManager?.release()
+        // The walk keeps going in WorkoutNotificationService after the screen closes.
     }
 
     private fun updateStreaks() {
@@ -1037,18 +863,18 @@ class WorkoutViewModel(
         return messages.randomOrNull() ?: "Keep pushing forward! 💪"
     }
 
-    private fun saveWorkoutSession() {
+    private fun saveWorkoutSession(result: WorkoutResult) {
         Log.d("WorkoutHistory", "saveWorkoutSession() called - saving full workout")
         
         // Update streaks for completed workout FIRST
-        updateStreaksForPartialWorkout(settings.value.workoutDuration)
+        updateStreaksForPartialWorkout(result.totalSec / 60)
         
         // Now get the updated streak info
-        val intervals = phaseTriplesToIntervals(getPhases())
+        val intervals = phaseTriplesToIntervals(result.phases.map { Triple(it.startSec, it.endSec, it.kind.label) })
         val streakInfo = userStatsToStreakInfo(_uiState.value.userStats)
         val session = WorkoutSession(
-            timestamp = System.currentTimeMillis(),
-            durationMinutes = settings.value.workoutDuration,
+            timestamp = result.endedAtWallMs,
+            durationMinutes = result.totalSec / 60,
             intervals = intervals,
             notes = "Workout completed",
             streakInfo = streakInfo
@@ -1064,11 +890,11 @@ class WorkoutViewModel(
         }
     }
 
-    private fun savePartialWorkout() {
+    private fun savePartialWorkout(result: WorkoutResult) {
         Log.d("WorkoutHistory", "savePartialWorkout() called")
         
-        val totalDuration = settings.value.workoutDuration
-        val elapsedMinutes = (totalDuration * 60 - _uiState.value.timeRemaining) / 60
+        val totalDuration = result.totalSec / 60
+        val elapsedMinutes = result.elapsedSec / 60
         
         Log.d("WorkoutHistory", "Partial workout: totalDuration=$totalDuration, elapsedMinutes=$elapsedMinutes")
         
@@ -1078,10 +904,10 @@ class WorkoutViewModel(
             updateStreaksForPartialWorkout(elapsedMinutes)
             
             // Now get the updated streak info
-            val intervals = getPartialIntervals(elapsedMinutes)
+            val intervals = getPartialIntervals(result.phases, elapsedMinutes)
             val streakInfo = userStatsToStreakInfo(_uiState.value.userStats)
             val session = WorkoutSession(
-                timestamp = System.currentTimeMillis(),
+                timestamp = result.endedAtWallMs,
                 durationMinutes = elapsedMinutes,
                 intervals = intervals,
                 notes = "Partial workout - ${elapsedMinutes} minutes completed",
@@ -1099,9 +925,9 @@ class WorkoutViewModel(
         }
     }
 
-    private fun getPartialIntervals(elapsedMinutes: Int): List<WorkoutInterval> {
+    private fun getPartialIntervals(plan: List<Phase>, elapsedMinutes: Int): List<WorkoutInterval> {
         val elapsedSeconds = elapsedMinutes * 60
-        val phases = getPhases()
+        val phases = plan.map { Triple(it.startSec, it.endSec, it.kind.label) }
         val intervals = mutableListOf<WorkoutInterval>()
         
         var currentTime = 0

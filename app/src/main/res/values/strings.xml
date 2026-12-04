@@ -1,3 +1,27 @@
 <resources>
     <string name="app_name">IWT - Interval Walking Training</string>
+
+    <!-- Walk cues (spoken + notification). 3.1: translated in M4. -->
+    <string name="cue_started">Walk started. %1$s.</string>
+    <string name="cue_warm_up">Start warm up</string>
+    <string name="cue_slow">Start slow walk</string>
+    <string name="cue_fast">Start fast walk</string>
+    <string name="cue_cool_down">Start cool down</string>
+    <string name="cue_paused">Walk paused</string>
+    <string name="cue_resumed">Walk resumed</string>
+    <string name="cue_finished">Walk complete. Well done.</string>
+    <string name="cue_stopped">Walk ended</string>
+    <string name="notif_channel_name">Walk timer</string>
+    <string name="notif_channel_desc">Shows the current walk phase and time left, including on the lock screen</string>
+    <string name="phase_warm_up">Warm up</string>
+    <string name="phase_slow">Slow walk</string>
+    <string name="phase_fast">Fast walk</string>
+    <string name="phase_cool_down">Cool down</string>
+    <string name="notif_round">Round %1$d of %2$d</string>
+    <string name="notif_next">Next: %1$s</string>
+    <string name="notif_last_phase">Last stretch</string>
+    <string name="notif_paused">Paused · %1$s left in this phase</string>
+    <string name="notif_pause">Pause</string>
+    <string name="notif_resume">Resume</string>
+    <string name="notif_stop">Stop</string>
 </resources>

@@ -1,106 +1,68 @@
 package com.tatav.iwt
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.os.Build
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.util.Log
+import com.tatav.iwt.workout.PhaseKind
 
 /**
- * Manages haptic feedback for workout events
- * Provides different vibration patterns for different workout states
+ * Walk cues you can feel in a pocket (3.1 fix).
+ *
+ * - Vibrations are tagged as ALARM usage. Untagged vibrations count as touch feedback,
+ *   which Android weakens or skips when the screen is off.
+ * - Each phase has its own rhythm, so you can tell slow from fast without looking:
+ *   slow = 2 long pulses, fast = 4 short quick pulses.
  */
 class HapticManager(context: Context) {
-    
+
     private val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        val vibratorManager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
-        vibratorManager.defaultVibrator
+        (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
     } else {
         @Suppress("DEPRECATION")
         context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
     }
-    
-    companion object {
-        private const val TAG = "HapticManager"
-        private const val VIBRATION_DURATION = 300L
-        private const val PAUSE_DURATION = 150L
-        private const val STRONG_AMPLITUDE = VibrationEffect.DEFAULT_AMPLITUDE
-    }
-    
-    /**
-     * Vibrate once for workout start/end
-     */
-    fun vibrateOnce() {
-        Log.d(TAG, "Vibrating once")
-        if (vibrator.hasVibrator()) {
-            try {
-                val effect = VibrationEffect.createOneShot(VIBRATION_DURATION, STRONG_AMPLITUDE)
-                vibrator.vibrate(effect)
-                Log.d(TAG, "Vibration started successfully")
-            } catch (e: Exception) {
-                Log.e(TAG, "Error starting vibration: ${e.message}")
-            }
-        } else {
-            Log.w(TAG, "Device does not support vibration")
-        }
-    }
-    
-    /**
-     * Vibrate twice for activity transitions (slow to fast, fast to slow)
-     */
-    fun vibrateTwice() {
-        Log.d(TAG, "Vibrating twice")
-        if (vibrator.hasVibrator()) {
-            try {
-                val timings = longArrayOf(0, VIBRATION_DURATION, VIBRATION_DURATION + PAUSE_DURATION, VIBRATION_DURATION)
-                val amplitudes = intArrayOf(0, STRONG_AMPLITUDE, 0, STRONG_AMPLITUDE)
-                val effect = VibrationEffect.createWaveform(timings, amplitudes, -1)
-                vibrator.vibrate(effect)
-                Log.d(TAG, "Double vibration started successfully")
-            } catch (e: Exception) {
-                Log.e(TAG, "Error starting double vibration: ${e.message}")
-            }
-        } else {
-            Log.w(TAG, "Device does not support vibration")
-        }
+
+    fun start() = pulses(on = 700, off = 0, count = 1)
+    fun once() = pulses(on = 400, off = 0, count = 1)
+    fun finish() = pulses(on = 600, off = 300, count = 3)
+
+    fun phase(kind: PhaseKind) = when (kind) {
+        PhaseKind.SLOW -> pulses(on = 600, off = 300, count = 2)
+        PhaseKind.FAST -> pulses(on = 250, off = 150, count = 4)
+        PhaseKind.WARM_UP, PhaseKind.COOL_DOWN -> pulses(on = 800, off = 0, count = 1)
     }
 
-    /**
-     * Vibrate with strength that increases with each phase (phase 0 = 1 pulse, phase 1 = 2 pulses, etc.).
-     * Use for phase transitions so later phases feel more noticeable.
-     */
-    fun vibrateForPhase(phaseIndex: Int) {
-        val pulses = (phaseIndex + 1).coerceAtLeast(1).coerceAtMost(5)
-        Log.d(TAG, "Vibrating for phase $phaseIndex ($pulses pulses)")
-        if (vibrator.hasVibrator()) {
-            try {
-                val timings = mutableListOf<Long>()
-                val amplitudes = mutableListOf<Int>()
-                var time = 0L
-                repeat(pulses) {
-                    timings.add(time)
-                    time += VIBRATION_DURATION
-                    amplitudes.add(STRONG_AMPLITUDE)
-                    if (it < pulses - 1) {
-                        timings.add(time)
-                        time += PAUSE_DURATION
-                        amplitudes.add(0)
-                    }
-                }
-                val effect = VibrationEffect.createWaveform(
-                    timings.toLongArray(),
-                    amplitudes.toIntArray(),
-                    -1
+    /** Durations in ms. Builds [off, on, off, on, ...] segments for createWaveform. */
+    private fun pulses(on: Long, off: Long, count: Int) {
+        if (!vibrator.hasVibrator()) return
+        val timings = LongArray(count * 2)
+        val amplitudes = IntArray(count * 2)
+        val strong = if (vibrator.hasAmplitudeControl()) 255 else VibrationEffect.DEFAULT_AMPLITUDE
+        for (i in 0 until count) {
+            timings[i * 2] = if (i == 0) 0 else off
+            amplitudes[i * 2] = 0
+            timings[i * 2 + 1] = on
+            amplitudes[i * 2 + 1] = strong
+        }
+        try {
+            val effect = VibrationEffect.createWaveform(timings, amplitudes, -1)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(
+                    effect,
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
                 )
-                vibrator.vibrate(effect)
-                Log.d(TAG, "Phase vibration started successfully ($pulses pulses)")
-            } catch (e: Exception) {
-                Log.e(TAG, "Error starting phase vibration: ${e.message}")
             }
-        } else {
-            Log.w(TAG, "Device does not support vibration")
+        } catch (e: Exception) {
+            Log.e("HapticManager", "Vibration failed", e)
         }
     }
-
 }
