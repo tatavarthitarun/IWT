@@ -13,3 +13,12 @@
 .externalNativeBuild
 .cxx
 local.properties
+.lifeos
+
+# Signing keys and release outputs: never commit (repo is public)
+*.jks
+*.keystore
+iwtkey
+*.pem
+app/release/
+.kotlin/

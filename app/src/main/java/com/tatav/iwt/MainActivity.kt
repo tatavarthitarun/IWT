@@ -98,6 +98,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -125,6 +126,7 @@ import com.tatav.iwt.ui.theme.StitchAchievement
 import com.tatav.iwt.ui.theme.StitchSuccess
 import com.tatav.iwt.ui.theme.StitchWarning
 import com.tatav.iwt.ui.theme.IWTTheme
+import com.tatav.iwt.ui.theme.IwtThemeName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -150,6 +152,7 @@ private val INCLUDE_WARM_UP = booleanPreferencesKey("include_warm_up")
 private val INCLUDE_COOL_DOWN = booleanPreferencesKey("include_cool_down")
 private val VOICE_ENABLED = booleanPreferencesKey("voice_enabled")
 private val HAPTIC_ENABLED = booleanPreferencesKey("haptic_enabled")
+private val THEME_NAME = stringPreferencesKey("theme_name")
 
 suspend fun isOnboardingComplete(context: Context): Boolean {
     return context.dataStore.data.first()[ONBOARDING_COMPLETE] == true
@@ -169,7 +172,8 @@ suspend fun loadSettings(context: Context): AppSettings {
         includeWarmUp = prefs[INCLUDE_WARM_UP] ?: false,
         includeCoolDown = prefs[INCLUDE_COOL_DOWN] ?: false,
         voiceEnabled = prefs[VOICE_ENABLED] ?: true,
-        hapticEnabled = prefs[HAPTIC_ENABLED] ?: true
+        hapticEnabled = prefs[HAPTIC_ENABLED] ?: true,
+        themeName = IwtThemeName.fromKey(prefs[THEME_NAME])
     )
 }
 
@@ -181,6 +185,7 @@ suspend fun saveSettings(context: Context, settings: AppSettings) {
         prefs[INCLUDE_COOL_DOWN] = settings.includeCoolDown
         prefs[VOICE_ENABLED] = settings.voiceEnabled
         prefs[HAPTIC_ENABLED] = settings.hapticEnabled
+        prefs[THEME_NAME] = settings.themeName.storageKey
     }
 }
 
@@ -229,7 +234,7 @@ class MainActivity : ComponentActivity() {
                 null -> isSystemInDarkTheme()
             }
 
-            IWTTheme(darkTheme = isDarkMode) {
+            IWTTheme(themeName = settings.themeName, darkTheme = isDarkMode) {
                 if (onboardingComplete == null) {
                     // Loading state
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -456,7 +461,8 @@ class WorkoutViewModel(
                             includeWarmUp = dbSettings.includeWarmUp,
                             includeCoolDown = dbSettings.includeCoolDown,
                             voiceEnabled = dbSettings.voiceEnabled,
-                            hapticEnabled = dbSettings.hapticEnabled
+                            hapticEnabled = dbSettings.hapticEnabled,
+                            themeName = loadSettings(ctx).themeName
                         )
                         _settings.value = appSettings
                         Log.d("Settings", "Loaded settings from database: $appSettings")
@@ -1820,7 +1826,9 @@ data class AppSettings(
     val includeWarmUp: Boolean = false,
     val includeCoolDown: Boolean = false,
     val voiceEnabled: Boolean = true,
-    val hapticEnabled: Boolean = true
+    val hapticEnabled: Boolean = true,
+    /** 3.1 design K theme. Stored in DataStore only (not in Room UserSettings). */
+    val themeName: IwtThemeName = IwtThemeName.WASHI
 )
 
 @Composable

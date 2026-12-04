@@ -13,3 +13,20 @@ object IWTShapes {
     val cardLarge = RoundedCornerShape(20.dp)    // timer card, hero cards
     val iconBadge = RoundedCornerShape(10.dp)    // small icon containers (e.g. IWT logo)
 }
+
+/** Design system K shapes and sizes (3.1). Hairlines instead of cards; few radii. */
+object IwtCorners {
+    val button = RoundedCornerShape(10.dp)      // primary, outline and segmented controls
+    val seal = RoundedCornerShape(6.dp)         // hanko seal, badges
+    val tag = RoundedCornerShape(3.dp)          // PRO tag
+    val card = RoundedCornerShape(12.dp)        // share card, plan cards, theme tiles
+    val sheet = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+}
+
+object IwtDimens {
+    val screenPadding = 24.dp
+    val hairline = 1.dp
+    val primaryButtonHeight = 60.dp
+    val secondaryButtonHeight = 50.dp
+    val minTouch = 44.dp
+}
