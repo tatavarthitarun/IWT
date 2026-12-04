@@ -142,6 +142,7 @@ import com.tatav.iwt.ui.k.gateIdsToString
 import com.tatav.iwt.ui.k.gatesEarned
 import com.tatav.iwt.ui.k.newGates
 import com.tatav.iwt.ui.k.parseGateIds
+import com.tatav.iwt.ui.k.planGates
 import com.tatav.iwt.ui.k.OnboardingK
 import com.tatav.iwt.ui.k.SplashK
 import com.tatav.iwt.ui.k.bestStreakOf
@@ -181,6 +182,7 @@ private val HAPTIC_ENABLED = booleanPreferencesKey("haptic_enabled")
 private val THEME_NAME = stringPreferencesKey("theme_name")
 private val LAST_GATE_SHOWN = intPreferencesKey("last_gate_shown") // legacy: gates up to this number are done
 private val GATES_QUEUED = stringPreferencesKey("gates_queued")   // every gate ever earned and queued, e.g. "1,2"
+private val GATES_INITIALIZED = booleanPreferencesKey("gates_initialized") // gate system has looked at this device's history once
 private val GATES_PENDING = stringPreferencesKey("gates_pending") // earned but not yet shown
 
 suspend fun isOnboardingComplete(context: Context): Boolean {
@@ -515,11 +517,12 @@ class WorkoutViewModel(
         ctx.dataStore.edit { prefs ->
             val legacy = prefs[LAST_GATE_SHOWN] ?: 0
             val queued = parseGateIds(prefs[GATES_QUEUED]).toSet() + Milestone.entries.filter { it.gate <= legacy }.map { it.gate }
-            added = newGates(earned, queued)
-            if (added.isNotEmpty()) {
-                prefs[GATES_QUEUED] = gateIdsToString(queued + added.map { it.gate })
-                prefs[GATES_PENDING] = gateIdsToString(parseGateIds(prefs[GATES_PENDING]) + added.map { it.gate })
-            }
+            val initialized = prefs[GATES_INITIALIZED] == true || queued.isNotEmpty()
+            val plan = planGates(earned, queued, initialized)
+            added = plan.toQueue
+            prefs[GATES_INITIALIZED] = true
+            if (plan.toRecord.isNotEmpty()) prefs[GATES_QUEUED] = gateIdsToString(queued + plan.toRecord.map { it.gate })
+            if (added.isNotEmpty()) prefs[GATES_PENDING] = gateIdsToString(parseGateIds(prefs[GATES_PENDING]) + added.map { it.gate })
         }
         Log.d("Gates", "walks=${summary.walkCount} best=${summary.bestStreak} earned=$earned newly queued=$added")
         if (added.isNotEmpty()) _pendingGates.value = _pendingGates.value + added

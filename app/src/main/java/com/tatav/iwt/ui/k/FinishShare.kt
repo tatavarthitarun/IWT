@@ -106,9 +106,14 @@ fun renderShareCard(c: IwtColors, data: ShareCardData): Bitmap {
 
 /** Renders the card, writes it to the cache (FileProvider path "shared_images") and opens the share sheet. */
 fun shareFinishCard(context: Context, colors: IwtColors, data: ShareCardData) {
+    shareBitmapPng(context, "iwt_walk_share.png", "FinishShare") { renderShareCard(colors, data) }
+}
+
+/** Shared by the finish and gate cards: render, save as PNG in the cache, open the system share sheet. */
+fun shareBitmapPng(context: Context, fileName: String, logTag: String, render: () -> Bitmap) {
     try {
-        val bmp = renderShareCard(colors, data)
-        val file = File(context.cacheDir, "iwt_walk_share.png")
+        val bmp = render()
+        val file = File(context.cacheDir, fileName)
         file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         val send = Intent(Intent.ACTION_SEND).apply {
@@ -118,6 +123,6 @@ fun shareFinishCard(context: Context, colors: IwtColors, data: ShareCardData) {
         }
         context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (e: Exception) {
-        Log.e("FinishShare", "Could not share the walk card", e)
+        Log.e(logTag, "Could not share the card", e)
     }
 }

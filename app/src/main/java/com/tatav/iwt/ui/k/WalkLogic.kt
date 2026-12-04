@@ -90,3 +90,43 @@ fun parseGateIds(raw: String?): List<Int> =
     raw.orEmpty().split(',').mapNotNull { it.trim().toIntOrNull() }
 
 fun gateIdsToString(ids: Collection<Int>): String = ids.joinToString(",")
+
+/** What to do when the gate system looks at the saved walks. */
+data class GatePlan(
+    /** Gates to show (queue), in order. */
+    val toQueue: List<Milestone>,
+    /** Every earned gate not yet recorded: stored as "queued/shown" so it never comes back. */
+    val toRecord: List<Milestone>,
+)
+
+/**
+ * First evaluation on a device that already has history ([initialized] false): record every earned gate
+ * but queue only the highest one (rank order 初 < 七 < 月 < 五十 < 百). After that, every newly crossed gate
+ * is queued in order. A brand-new user's first walk earns only 初, so it is still shown.
+ */
+fun planGates(earned: Set<Milestone>, alreadyQueued: Set<Int>, initialized: Boolean): GatePlan {
+    val fresh = newGates(earned, alreadyQueued)
+    if (initialized) return GatePlan(toQueue = fresh, toRecord = fresh)
+    val highest = earned.maxByOrNull { it.gate }
+    return GatePlan(toQueue = listOfNotNull(highest).filter { it in fresh }, toRecord = fresh)
+}
+
+/** Text printed on the gate share card. English only, no personal data. */
+fun gateShareMeaning(m: Milestone): String = when (m) {
+    Milestone.HATSU -> "hatsu · first walk"
+    Milestone.NANA -> "nana · 7 days in a row"
+    Milestone.TSUKI -> "tsuki · 30 days in a row"
+    Milestone.GOJU -> "goj\u016b · 50 walks"
+    Milestone.HYAKU -> "hyaku · 100 walks"
+}
+
+fun gateShareLine(m: Milestone): String {
+    val ordinal = when (m) {
+        Milestone.HATSU -> "first"
+        Milestone.NANA -> "second"
+        Milestone.TSUKI -> "third"
+        Milestone.GOJU -> "fourth"
+        Milestone.HYAKU -> "fifth"
+    }
+    return "I walked through my $ordinal gate"
+}

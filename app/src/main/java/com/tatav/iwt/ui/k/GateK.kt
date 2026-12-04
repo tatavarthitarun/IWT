@@ -6,6 +6,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -83,11 +84,12 @@ import com.tatav.iwt.ui.theme.IwtThemeName
 
 /**
  * Torii gate crossed (design K). Shown once, after the walk that crosses a gate.
- * [walks] is the total saved walks now, [streak] the current days in a row. Share is left out: there is no gate share image yet.
+ * [walks] is the total saved walks now, [streak] the current days in a row.
  */
 @Composable
 fun GateK(milestone: Milestone, walks: Int, streak: Int = 0, onContinue: () -> Unit) {
     val c = IwtTheme.colors
+    val context = androidx.compose.ui.platform.LocalContext.current
     val reduceMotion = rememberReduceMotion()
     val rise = remember { Animatable(if (reduceMotion) 1f else 0f) }
     val stamp = remember { Animatable(if (reduceMotion) 1f else 0f) }
@@ -177,6 +179,13 @@ fun GateK(milestone: Milestone, walks: Int, streak: Int = 0, onContinue: () -> U
                 Hairline()
             }
             Spacer(Modifier.height(24.dp).weight(1f, fill = false))
+            Box(
+                Modifier.fillMaxWidth().height(IwtDimens.secondaryButtonHeight).clip(IwtCorners.button)
+                    .border(1.5.dp, c.ink, IwtCorners.button)
+                    .clickable(role = Role.Button, onClick = { shareGateCard(context, c, milestone) }),
+                contentAlignment = Alignment.Center,
+            ) { Text(stringResource(R.string.finish_share), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, letterSpacing = 1.sp, color = c.ink)) }
+            Spacer(Modifier.height(12.dp))
             Box(
                 Modifier.fillMaxWidth().height(56.dp).clip(IwtCorners.button).background(c.cta)
                     .clickable(role = Role.Button, onClick = onContinue),
