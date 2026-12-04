@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -74,7 +75,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -125,6 +130,11 @@ import com.tatav.iwt.ui.theme.StitchAchievement
 import com.tatav.iwt.ui.theme.StitchSuccess
 import com.tatav.iwt.ui.theme.StitchWarning
 import com.tatav.iwt.ui.theme.IWTTheme
+import com.tatav.iwt.ui.k.HomeK
+import com.tatav.iwt.ui.k.OnboardingK
+import com.tatav.iwt.ui.k.SplashK
+import com.tatav.iwt.ui.k.bestStreakOf
+import com.tatav.iwt.ui.theme.IwtTheme
 import com.tatav.iwt.ui.theme.IwtThemeName
 import com.tatav.iwt.workout.EngineState
 import com.tatav.iwt.workout.EngineStatus
@@ -202,6 +212,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         integrityManager = IntegrityManager(this)
+        enableEdgeToEdge()
 
         setContent {
             val context = LocalContext.current
@@ -224,12 +235,28 @@ class MainActivity : ComponentActivity() {
                 null -> isSystemInDarkTheme()
             }
 
+            // Splash shows for at least ~1.3 s (and until onboarding state is known). Saveable so rotation does not replay it.
+            var splashDone by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                if (!splashDone) {
+                    delay(1300)
+                    splashDone = true
+                }
+            }
+
             IWTTheme(themeName = settings.themeName, darkTheme = isDarkMode) {
-                if (onboardingComplete == null) {
-                    // Loading state
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
+                // Status/navigation bar icons follow the theme (Urushi is dark).
+                val view = LocalView.current
+                val darkTheme = IwtTheme.colors.isDark
+                SideEffect {
+                    val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
+                    val controller = WindowCompat.getInsetsController(window, view)
+                    controller.isAppearanceLightStatusBars = !darkTheme
+                    controller.isAppearanceLightNavigationBars = !darkTheme
+                }
+                if (onboardingComplete == null || !splashDone) {
+                    // Splash is always Washi: it matches the window background, so there is no flash.
+                    IWTTheme(themeName = IwtThemeName.WASHI) { SplashK() }
                 } else {
                     NavHost(
                         navController = navController,
@@ -239,7 +266,7 @@ class MainActivity : ComponentActivity() {
                             LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("onboarding") }
                             val context = LocalContext.current
                             val scope = rememberCoroutineScope()
-                            OnboardingScreen(onGetStarted = {
+                            OnboardingK(onFinish = {
                                 scope.launch {
                                     setOnboardingComplete(context)
                                     navController.navigate("home") {
@@ -250,11 +277,36 @@ class MainActivity : ComponentActivity() {
                         }
                         composable("home") {
                             LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("home") }
-                            com.tatav.iwt.ui.main.HomeScreen(
-                                viewModel = viewModel,
-                                integrityManager = integrityManager,
-                                onRequestNotificationPermission = { requestNotificationPermission() },
-                                onShowSettings = { navController.navigate("settings") }
+                            val walkState by viewModel.uiState.collectAsState()
+                            if (walkState.workoutState == WorkoutState.IDLE) {
+                                HomeK(
+                                    viewModel = viewModel,
+                                    onStartWalk = { requestNotificationPermission() },
+                                    onShowHistory = { navController.navigate("history") },
+                                    onShowSettings = { navController.navigate("settings") }
+                                )
+                            } else {
+                                // Walk screen is rebuilt in a later step; keep the old screen while walking.
+                                com.tatav.iwt.ui.main.HomeScreen(
+                                    viewModel = viewModel,
+                                    integrityManager = integrityManager,
+                                    onRequestNotificationPermission = { requestNotificationPermission() },
+                                    onShowSettings = { navController.navigate("settings") }
+                                )
+                            }
+                        }
+                        composable("history") {
+                            LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("history") }
+                            val ctx = LocalContext.current
+                            val repo = remember {
+                                val db = WorkoutDatabaseProvider.getDatabase(ctx)
+                                WorkoutHistoryRepository(db.workoutSessionDao(), db.userSettingsDao())
+                            }
+                            val historyViewModel: WorkoutHistoryViewModel =
+                                viewModel(factory = WorkoutHistoryViewModelFactory(repo))
+                            WorkoutHistoryScreen(
+                                viewModel = historyViewModel,
+                                onBack = { navController.popBackStack() }
                             )
                         }
                         composable("settings") {
@@ -345,6 +397,12 @@ data class UserStats(
     val achievements: Set<Achievement> = emptySet()
 )
 
+/** Dates with a saved walk plus the longest daily streak. Feeds the 3.1 Home week dots and BEST STREAK. */
+data class WalkSummary(
+    val walkDates: Set<LocalDate> = emptySet(),
+    val bestStreak: Int = 0
+)
+
 enum class Achievement(val title: String, val description: String, val icon: String) {
     FIRST_WORKOUT("First Steps", "Complete your first workout", "🎯"),
     STREAK_3("Getting Started", "3-day workout streak", "🔥"),
@@ -388,6 +446,9 @@ class WorkoutViewModel(
 
     private val _settings = MutableStateFlow(AppSettings())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
+
+    private val _walkSummary = MutableStateFlow(WalkSummary())
+    val walkSummary: StateFlow<WalkSummary> = _walkSummary.asStateFlow()
 
 
     // Initialize history repository
@@ -535,9 +596,19 @@ class WorkoutViewModel(
         }
     }
 
+    /** Recomputes the walk dates and best streak from saved sessions. Call off the main thread. */
+    private suspend fun refreshWalkSummary() {
+        val repo = historyRepository ?: return
+        val dates = repo.getAllSessions().map {
+            Instant.ofEpochMilli(it.timestamp).atZone(ZoneId.systemDefault()).toLocalDate()
+        }.toSet()
+        _walkSummary.value = WalkSummary(dates, bestStreakOf(dates))
+    }
+
     private fun loadUserStatsFromDatabase() {
         historyRepository?.let { repo ->
             viewModelScope.launch(Dispatchers.IO) {
+                refreshWalkSummary()
                 val sessions = repo.getAllSessions()
                 Log.d("StreakDebug", "Loading user stats from database. Found ${sessions.size} sessions")
                 
@@ -885,6 +956,7 @@ class WorkoutViewModel(
         historyRepository?.let { repo ->
             viewModelScope.launch(Dispatchers.IO) { 
                 repo.insertSession(session)
+                refreshWalkSummary()
                 Log.d("WorkoutHistory", "Session saved successfully")
             }
         }
@@ -919,6 +991,7 @@ class WorkoutViewModel(
             historyRepository?.let { repo ->
                 viewModelScope.launch(Dispatchers.IO) { 
                     repo.insertSession(session)
+                    refreshWalkSummary()
                     Log.d("WorkoutHistory", "Partial session saved successfully")
                 }
             }

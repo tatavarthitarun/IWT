@@ -24,4 +24,55 @@
     <string name="notif_pause">Pause</string>
     <string name="notif_resume">Resume</string>
     <string name="notif_stop">Stop</string>
+
+    <!-- 3.1 design K: splash, onboarding, home -->
+    <string name="splash_title">IWT</string>
+    <string name="splash_subtitle">JAPANESE WALKING TIMER</string>
+    <string name="splash_ippo">ippo zutsu · step by step</string>
+
+    <string name="onb_skip">Skip</string>
+    <string name="onb_next">Next</string>
+    <string name="onb_start_walking">Start walking</string>
+    <string name="onb_title">Japanese walking, made simple</string>
+    <string name="onb_title_jp">インターバル速歩 · interval sokuho, “interval fast walking”</string>
+    <string name="onb_formula_slow">Slow 3 min</string>
+    <string name="onb_formula_fast">Fast 3 min</string>
+    <string name="onb_formula_total">× 5 = 30 min</string>
+    <string name="onb_point1_title">Good for heart and fitness</string>
+    <string name="onb_point1_sub">Studied at Shinshu University, Japan</string>
+    <string name="onb_point2_title">No gym. Just walk.</string>
+    <string name="onb_point2_sub">Anywhere, any age</string>
+    <string name="onb_point3_title">Phone stays in your pocket</string>
+    <string name="onb_point3_sub">Voice and buzz tell you when to switch</string>
+    <string name="onb_cues_title">You will hear and feel when to switch</string>
+    <string name="onb_cues_sub">Keep the phone in your pocket. No need to look.</string>
+    <string name="onb_cue_slow">Slow</string>
+    <string name="onb_cue_slow_detail">Voice “Start slow walk” · 2 long buzzes</string>
+    <string name="onb_cue_fast">Fast</string>
+    <string name="onb_cue_fast_detail">Voice “Start fast walk” · 4 quick buzzes</string>
+    <string name="onb_cue_done">Done</string>
+    <string name="onb_cue_done_detail">Voice “Walk complete” · 3 buzzes</string>
+    <string name="onb_test_cues">▶ Test the cues</string>
+    <string name="onb_test_playing">Playing the cues…</string>
+
+    <string name="home_greeting_morning">Good morning</string>
+    <string name="home_greeting_afternoon">Good afternoon</string>
+    <string name="home_greeting_evening">Good evening</string>
+    <string name="home_greeting_morning_jp">おはよう · ohayō</string>
+    <string name="home_greeting_afternoon_jp">こんにちは · konnichiwa</string>
+    <string name="home_greeting_evening_jp">こんばんは · konbanwa</string>
+    <string name="home_sub_streak">%1$s · %2$d-day streak</string>
+    <string name="home_minutes_label">Minutes</string>
+    <string name="home_slow">Slow</string>
+    <string name="home_fast">Fast</string>
+    <string name="home_rounds">× %1$d</string>
+    <string name="home_duration_desc">%1$d minutes</string>
+    <string name="home_start_walk">Start walk</string>
+    <string name="home_this_week">This week</string>
+    <string name="home_days_of_week">%1$d of 7 days</string>
+    <string name="home_day_walked">%1$s, walked</string>
+    <string name="home_day_not_walked">%1$s, no walk</string>
+    <string name="home_stat_walks">Walks</string>
+    <string name="home_stat_minutes">Minutes</string>
+    <string name="home_stat_best_streak">Best streak</string>
 </resources>
