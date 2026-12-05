@@ -46,6 +46,11 @@ sealed interface Cue {
     data class Resumed(override val atMs: Long) : Cue
     data class Finished(override val atMs: Long) : Cue
     data class Stopped(override val atMs: Long) : Cue
+    /** Optional voice extras (spoken only, never a beep). They give way to every cue above. */
+    data class Halfway(override val atMs: Long) : Cue
+    data class TenSecondsLeft(override val atMs: Long) : Cue
+    data class Countdown(val number: Int, override val atMs: Long) : Cue
+    data class Encourage(val variant: Int, override val atMs: Long) : Cue
 }
 
 /**
@@ -69,9 +74,14 @@ class WorkoutEngine(
     /** Feedback switches from Settings; read by the service when it plays a cue. */
     @Volatile var voiceEnabled: Boolean = true
     @Volatile var hapticEnabled: Boolean = true
+    @Volatile var halfwayEnabled: Boolean = true
+    @Volatile var countdownEnabled: Boolean = true
+    @Volatile var encouragementEnabled: Boolean = true
 
     private var segmentStartedAt = 0L   // clock() when the current running segment began
     private var elapsedBeforeSegment = 0L
+    private var extras: List<CueScheduler.Extra> = emptyList()
+    private var extrasDoneSec = 0       // extras up to this walk second have been looked at
 
     @Synchronized
     fun start(phases: List<Phase>, totalSec: Int) {
@@ -80,6 +90,8 @@ class WorkoutEngine(
         if (totalSec <= 0 || phases.isEmpty()) return
         elapsedBeforeSegment = 0
         segmentStartedAt = clock()
+        extras = CueScheduler.extras(phases, totalSec)
+        extrasDoneSec = 0
         _state.value = EngineState(
             status = EngineStatus.RUNNING, phases = phases, totalSec = totalSec,
             elapsedMs = 0, phaseIndex = 0, unsavedResult = s.unsavedResult,
@@ -103,12 +115,31 @@ class WorkoutEngine(
             _cues.trySend(Cue.Finished(now))
             return
         }
-        val index = WorkoutPlan.indexAt(s.phases, (elapsed / 1000).toInt())
+        val sec = (elapsed / 1000).toInt()
+        val index = WorkoutPlan.indexAt(s.phases, sec)
         if (index != s.phaseIndex) {
             // If ticks were missed over several phases, only the current phase is announced.
+            // A phase change always wins: any extra that was due at the same time is dropped.
             _cues.trySend(Cue.PhaseChanged(s.phases[index], now))
+        } else {
+            emitExtras(sec, now)
         }
+        extrasDoneSec = sec
         _state.value = s.copy(elapsedMs = elapsed, phaseIndex = index)
+    }
+
+    private fun emitExtras(sec: Int, now: Long) {
+        val flags = CueFlags(halfwayEnabled, countdownEnabled, encouragementEnabled)
+        for (e in CueScheduler.due(extras, extrasDoneSec, sec, flags)) {
+            if (sec - e.atSec > MAX_EXTRA_LATE_SEC) continue // a late tick: "3, 2, 1" is no use after the fact
+            val cue = when (e.kind) {
+                CueScheduler.Kind.HALFWAY -> Cue.Halfway(now)
+                CueScheduler.Kind.FINAL -> Cue.TenSecondsLeft(now)
+                CueScheduler.Kind.COUNT -> Cue.Countdown(e.number ?: continue, now)
+                CueScheduler.Kind.ENCOURAGE -> Cue.Encourage(e.variant ?: 0, now)
+            }
+            _cues.trySend(cue)
+        }
     }
 
     @Synchronized
@@ -163,6 +194,8 @@ class WorkoutEngine(
     }
 
     companion object {
+        private const val MAX_EXTRA_LATE_SEC = 2
+
         /** Process-wide engine shared by the service (which ticks it) and the UI (which shows it). */
         val shared: WorkoutEngine by lazy {
             WorkoutEngine(SystemClock::elapsedRealtime, System::currentTimeMillis)

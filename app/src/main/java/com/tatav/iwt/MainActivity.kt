@@ -116,7 +116,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.tatav.iwt.data.GrowthStore
 import com.tatav.iwt.data.StreakInfo
+import com.tatav.iwt.plans.ActivePlan
+import com.tatav.iwt.plans.PlanId
+import com.tatav.iwt.plans.WalkLite
+import com.tatav.iwt.plans.WalkingPlans
+import com.tatav.iwt.report.WeeklyReport
+import com.tatav.iwt.workout.IntervalPreset
+import com.tatav.iwt.workout.IntervalPresets
+import com.tatav.iwt.workout.WalkSetup
 import com.tatav.iwt.data.UserSettings
 import com.tatav.iwt.data.WorkoutDatabaseProvider
 import com.tatav.iwt.data.WorkoutHistoryRepository
@@ -153,6 +162,8 @@ import com.tatav.iwt.billing.LauncherIconSwitcher
 import com.tatav.iwt.billing.ProPlan
 import com.tatav.iwt.billing.themeAfterLapse
 import com.tatav.iwt.ui.k.PaywallK
+import com.tatav.iwt.ui.k.PlansK
+import com.tatav.iwt.ui.k.PresetsK
 import com.tatav.iwt.ui.k.SettingsProState
 import com.tatav.iwt.ui.k.SplashK
 import com.tatav.iwt.ui.k.bestStreakOf
@@ -190,6 +201,11 @@ private val INCLUDE_COOL_DOWN = booleanPreferencesKey("include_cool_down")
 private val VOICE_ENABLED = booleanPreferencesKey("voice_enabled")
 private val HAPTIC_ENABLED = booleanPreferencesKey("haptic_enabled")
 private val THEME_NAME = stringPreferencesKey("theme_name")
+private val SLOW_MIN = intPreferencesKey("slow_min")
+private val FAST_MIN = intPreferencesKey("fast_min")
+private val HALFWAY_CALL = booleanPreferencesKey("voice_halfway")
+private val FINAL_COUNTDOWN = booleanPreferencesKey("voice_final_countdown")
+private val ENCOURAGEMENT = booleanPreferencesKey("voice_encouragement")
 private val LAST_GATE_SHOWN = intPreferencesKey("last_gate_shown") // legacy: gates up to this number are done
 private val GATES_QUEUED = stringPreferencesKey("gates_queued")   // every gate ever earned and queued, e.g. "1,2"
 private val GATES_INITIALIZED = booleanPreferencesKey("gates_initialized") // gate system has looked at this device's history once
@@ -214,7 +230,12 @@ suspend fun loadSettings(context: Context): AppSettings {
         includeCoolDown = prefs[INCLUDE_COOL_DOWN] ?: false,
         voiceEnabled = prefs[VOICE_ENABLED] ?: true,
         hapticEnabled = prefs[HAPTIC_ENABLED] ?: true,
-        themeName = IwtThemeName.fromKey(prefs[THEME_NAME])
+        themeName = IwtThemeName.fromKey(prefs[THEME_NAME]),
+        slowMin = prefs[SLOW_MIN] ?: 3,
+        fastMin = prefs[FAST_MIN] ?: 3,
+        halfwayCall = prefs[HALFWAY_CALL] ?: true,
+        finalCountdown = prefs[FINAL_COUNTDOWN] ?: true,
+        encouragement = prefs[ENCOURAGEMENT] ?: true,
     )
 }
 
@@ -227,6 +248,11 @@ suspend fun saveSettings(context: Context, settings: AppSettings) {
         prefs[VOICE_ENABLED] = settings.voiceEnabled
         prefs[HAPTIC_ENABLED] = settings.hapticEnabled
         prefs[THEME_NAME] = settings.themeName.storageKey
+        prefs[SLOW_MIN] = settings.slowMin
+        prefs[FAST_MIN] = settings.fastMin
+        prefs[HALFWAY_CALL] = settings.halfwayCall
+        prefs[FINAL_COUNTDOWN] = settings.finalCountdown
+        prefs[ENCOURAGEMENT] = settings.encouragement
     }
 }
 
@@ -284,6 +310,16 @@ open class IwtActivity : AppCompatActivity() {
             val privacyOptions by ads.privacyOptionsRequired.collectAsState()
             val showAds = proReady && !isPro && canRequestAds
 
+            // Tell the walk logic whether Pro lengths are allowed (optimistic until Play has answered).
+            LaunchedEffect(isPro, proReady) { viewModel.setProActive(isPro || !proReady) }
+            // Pro lapsed while a custom walk was chosen: quietly go back to the classic 3/3 and a free length.
+            LaunchedEffect(proReady, isPro, settings) {
+                if (proReady && !isPro) {
+                    val now = WalkSetup(settings.workoutDuration, settings.slowMin, settings.fastMin, settings.includeWarmUp, settings.includeCoolDown)
+                    val free = now.forTier(false, BuildConfig.DEBUG)
+                    if (free != now) viewModel.applySetup(free)
+                }
+            }
             // Pro lapsed while a Pro theme was chosen: go back to Washi.
             LaunchedEffect(proReady, isPro, settings.themeName) {
                 if (proReady && themeAfterLapse(settings.themeName, isPro, { it.isPro }, IwtThemeName.WASHI) != settings.themeName) {
@@ -358,6 +394,10 @@ open class IwtActivity : AppCompatActivity() {
                                             onShowHistory = { navController.navigate("history") },
                                             onShowSettings = { navController.navigate("settings") },
                                             adSlot = { AdBanner(BuildConfig.AD_UNIT_HOME, enabled = showAds) },
+                                            isPro = isPro,
+                                            onOpenPaywall = { navController.navigate("paywall") },
+                                            onOpenPresets = { navController.navigate("presets") },
+                                            onOpenPlans = { navController.navigate("plans") },
                                         )
                                     }
                                 }
@@ -375,7 +415,9 @@ open class IwtActivity : AppCompatActivity() {
                             HistoryK(
                                 viewModel = historyViewModel,
                                 onBack = { navController.popBackStack() },
-                                onChanged = viewModel::reloadFromHistory
+                                onChanged = viewModel::reloadFromHistory,
+                                isPro = isPro,
+                                onOpenPaywall = { navController.navigate("paywall") },
                             )
                         }
                         composable("settings") {
@@ -396,6 +438,14 @@ open class IwtActivity : AppCompatActivity() {
                                 onPretendProChange = pro::setPretendPro,
                                 onPrivacyOptions = { ads.showPrivacyOptions(this@IwtActivity) },
                             )
+                        }
+                        composable("presets") {
+                            LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("presets") }
+                            PresetsK(viewModel = viewModel, onBack = { navController.popBackStack() })
+                        }
+                        composable("plans") {
+                            LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("plans") }
+                            PlansK(viewModel = viewModel, onBack = { navController.popBackStack() })
                         }
                         composable("paywall") {
                             LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("paywall") }
@@ -510,7 +560,9 @@ data class WalkSummary(
     val walkDates: Set<LocalDate> = emptySet(),
     val bestStreak: Int = 0,
     /** Walks saved to history (partial walks of 1 minute or more count). */
-    val walkCount: Int = 0
+    val walkCount: Int = 0,
+    /** Every saved walk, reduced to date, minutes and fast seconds. Feeds walking plans and the weekly report. */
+    val walks: List<WalkLite> = emptyList(),
 )
 
 enum class Achievement(val title: String, val description: String, val icon: String) {
@@ -562,6 +614,74 @@ class WorkoutViewModel(
 
     /** The walk engine state (source of truth for the walk, finish and gate screens). */
     val engineState: StateFlow<EngineState> = engine.state
+
+    // ---- Pro growth features (M5b): presets, walking plans, weekly report card ----
+    private val _presets = MutableStateFlow<List<IntervalPreset>>(emptyList())
+    val presets: StateFlow<List<IntervalPreset>> = _presets.asStateFlow()
+    private val _plan = MutableStateFlow<ActivePlan?>(null)
+    val plan: StateFlow<ActivePlan?> = _plan.asStateFlow()
+    private val _weeklyDismissed = MutableStateFlow<Long?>(null)
+    val weeklyDismissed: StateFlow<Long?> = _weeklyDismissed.asStateFlow()
+    /** Whether Pro features may be used for the next walk. Optimistic until Play has answered (set by the Activity). */
+    @Volatile private var proActive = true
+    fun setProActive(active: Boolean) { proActive = active }
+
+    private fun loadGrowth() {
+        val ctx = context ?: return
+        viewModelScope.launch {
+            _presets.value = GrowthStore.loadPresets(ctx)
+            _plan.value = GrowthStore.loadPlan(ctx)
+            _weeklyDismissed.value = GrowthStore.loadWeeklyDismissed(ctx)
+        }
+    }
+
+    /** Adds or edits a preset. False when the limit is reached or the preset is not valid. */
+    fun savePreset(preset: IntervalPreset): Boolean {
+        val updated = IntervalPresets.upsert(_presets.value, preset) ?: return false
+        _presets.value = updated
+        context?.let { ctx -> viewModelScope.launch { GrowthStore.savePresets(ctx, updated) } }
+        return true
+    }
+
+    fun deletePreset(id: String) {
+        val updated = IntervalPresets.delete(_presets.value, id)
+        _presets.value = updated
+        context?.let { ctx -> viewModelScope.launch { GrowthStore.savePresets(ctx, updated) } }
+    }
+
+    fun newPresetId(): String = IntervalPresets.newId(_presets.value.map { it.id })
+
+    /** Makes a preset (or the classic 3/3) the shape of the next walk. */
+    fun applySetup(setup: WalkSetup) {
+        updateSettings(settings.value.copy(
+            workoutDuration = setup.durationMin, slowMin = setup.slowMin, fastMin = setup.fastMin,
+            includeWarmUp = setup.warmUp, includeCoolDown = setup.coolDown,
+        ))
+    }
+
+    /** Starts a plan today and sets the next walk to its first week's length (classic 3/3 intervals). */
+    fun startPlan(id: PlanId) {
+        val started = ActivePlan(id, LocalDate.now())
+        _plan.value = started
+        context?.let { ctx -> viewModelScope.launch { GrowthStore.savePlan(ctx, started) } }
+        val s = settings.value
+        applySetup(WalkSetup(WalkingPlans.of(id).weeks.first().minutes, 3, 3, s.includeWarmUp, s.includeCoolDown))
+    }
+
+    fun stopPlan() {
+        _plan.value = null
+        context?.let { ctx -> viewModelScope.launch { GrowthStore.savePlan(ctx, null) } }
+    }
+
+    fun dismissWeeklyCard(weekStart: LocalDate) {
+        _weeklyDismissed.value = weekStart.toEpochDay()
+        context?.let { ctx -> viewModelScope.launch { GrowthStore.saveWeeklyDismissed(ctx, weekStart.toEpochDay()) } }
+    }
+
+    /** The walk the next Start will really make: Pro lengths only while Pro is active. */
+    private fun currentSetup(): WalkSetup = settings.value.let {
+        WalkSetup(it.workoutDuration, it.slowMin, it.fastMin, it.includeWarmUp, it.includeCoolDown)
+    }.forTier(proActive, BuildConfig.DEBUG)
 
     /** Torii gates earned and not yet shown, oldest first. Saved in DataStore so they survive a restart. */
     private val _pendingGates = MutableStateFlow<List<Milestone>>(emptyList())
@@ -646,11 +766,15 @@ class WorkoutViewModel(
         // Load user stats from database on initialization
         loadUserStatsFromDatabase()
         loadPendingGates()
+        loadGrowth()
 
         viewModelScope.launch {
             settings.collect {
                 engine.voiceEnabled = it.voiceEnabled
                 engine.hapticEnabled = it.hapticEnabled
+                engine.halfwayEnabled = it.halfwayCall
+                engine.countdownEnabled = it.finalCountdown
+                engine.encouragementEnabled = it.encouragement
             }
         }
         viewModelScope.launch { engine.state.collect(::onEngineState) }
@@ -715,7 +839,8 @@ class WorkoutViewModel(
                     val dbSettings = historyRepository?.getSettings()
                     
                     if (dbSettings != null) {
-                        // Convert database settings to AppSettings
+                        // Convert database settings to AppSettings (settings that live only in DataStore are read from there)
+                        val ds = loadSettings(ctx)
                         val appSettings = AppSettings(
                             workoutDuration = dbSettings.workoutDuration,
                             isDarkMode = dbSettings.isDarkMode,
@@ -723,7 +848,9 @@ class WorkoutViewModel(
                             includeCoolDown = dbSettings.includeCoolDown,
                             voiceEnabled = dbSettings.voiceEnabled,
                             hapticEnabled = dbSettings.hapticEnabled,
-                            themeName = loadSettings(ctx).themeName
+                            themeName = ds.themeName,
+                            slowMin = ds.slowMin, fastMin = ds.fastMin,
+                            halfwayCall = ds.halfwayCall, finalCountdown = ds.finalCountdown, encouragement = ds.encouragement,
                         )
                         _settings.value = appSettings
                         Log.d("Settings", "Loaded settings from database: $appSettings")
@@ -763,7 +890,14 @@ class WorkoutViewModel(
         val dates = sessions.map {
             Instant.ofEpochMilli(it.timestamp).atZone(ZoneId.systemDefault()).toLocalDate()
         }.toSet()
-        _walkSummary.value = WalkSummary(dates, bestStreakOf(dates), sessions.size)
+        val lite = sessions.map {
+            WalkLite(
+                date = Instant.ofEpochMilli(it.timestamp).atZone(ZoneId.systemDefault()).toLocalDate(),
+                minutes = it.durationMinutes,
+                fastSec = WeeklyReport.fastSecondsOf(it.intervals.map { i -> i.type to i.durationSeconds }, it.durationMinutes),
+            )
+        }
+        _walkSummary.value = WalkSummary(dates, bestStreakOf(dates), sessions.size, lite)
     }
 
     /** Call after walks are deleted from History so Home stats and week dots catch up. */
@@ -922,8 +1056,8 @@ class WorkoutViewModel(
 
     fun getPhases(): List<Triple<Int, Int, String>> = currentPlan().map { Triple(it.startSec, it.endSec, it.kind.label) }
 
-    private fun currentPlan(): List<Phase> = settings.value.let {
-        WorkoutPlan.build(it.workoutDuration, it.includeWarmUp, it.includeCoolDown)
+    private fun currentPlan(): List<Phase> = currentSetup().let {
+        WorkoutPlan.build(it.durationMin, it.warmUp, it.coolDown, it.slowMin, it.fastMin)
     }
 
     fun resetWorkout() {
@@ -948,7 +1082,10 @@ class WorkoutViewModel(
         val s = settings.value
         engine.voiceEnabled = s.voiceEnabled
         engine.hapticEnabled = s.hapticEnabled
-        engine.start(currentPlan(), s.workoutDuration * 60)
+        engine.halfwayEnabled = s.halfwayCall
+        engine.countdownEnabled = s.finalCountdown
+        engine.encouragementEnabled = s.encouragement
+        engine.start(currentPlan(), currentSetup().durationMin * 60)
         context?.let { WorkoutNotificationService.ensureRunning(it) }
     }
 
@@ -1894,7 +2031,14 @@ data class AppSettings(
     val voiceEnabled: Boolean = true,
     val hapticEnabled: Boolean = true,
     /** 3.1 design K theme. Stored in DataStore only (not in Room UserSettings). */
-    val themeName: IwtThemeName = IwtThemeName.WASHI
+    val themeName: IwtThemeName = IwtThemeName.WASHI,
+    /** Minutes of each slow / fast phase. Anything but 3/3 is Pro ("own intervals"). DataStore only. */
+    val slowMin: Int = 3,
+    val fastMin: Int = 3,
+    /** Optional voice extras (free). DataStore only. */
+    val halfwayCall: Boolean = true,
+    val finalCountdown: Boolean = true,
+    val encouragement: Boolean = true,
 )
 
 @Composable

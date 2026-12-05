@@ -15,27 +15,43 @@ data class Phase(val startSec: Int, val endSec: Int, val kind: PhaseKind) {
 
 /** Builds the phase list for a walk. Pure Kotlin so it is unit-tested on the JVM. */
 object WorkoutPlan {
-    const val INTERVAL_SEC = 3 * 60
+    const val DEFAULT_INTERVAL_MIN = 3
+    const val MIN_INTERVAL_MIN = 1
+    const val MAX_INTERVAL_MIN = 5
+    const val INTERVAL_SEC = DEFAULT_INTERVAL_MIN * 60
     const val WARM_COOL_SEC = 3 * 60
 
     /**
-     * Optional warm-up, then alternating 3-minute slow/fast intervals, then optional cool-down.
+     * Optional warm-up, then alternating slow/fast intervals (3 minutes each by default), then optional cool-down.
      * If the duration is not a whole number of intervals, the last phase is stretched to the end
      * so the phases always cover the full walk (no gap with an unknown phase).
+     * [slowMin] and [fastMin] are the Pro "own intervals" (1-5 minutes each); the defaults are the classic 3/3.
      */
-    fun build(durationMin: Int, warmUp: Boolean, coolDown: Boolean): List<Phase> {
+    fun build(
+        durationMin: Int,
+        warmUp: Boolean,
+        coolDown: Boolean,
+        slowMin: Int = DEFAULT_INTERVAL_MIN,
+        fastMin: Int = DEFAULT_INTERVAL_MIN,
+    ): List<Phase> {
         val total = durationMin * 60
         if (total <= 0) return emptyList()
+        val slowSec = slowMin.coerceIn(MIN_INTERVAL_MIN, MAX_INTERVAL_MIN) * 60
+        val fastSec = fastMin.coerceIn(MIN_INTERVAL_MIN, MAX_INTERVAL_MIN) * 60
         val phases = mutableListOf<Phase>()
         var t = 0
         if (warmUp && total > WARM_COOL_SEC) {
             phases += Phase(t, t + WARM_COOL_SEC, PhaseKind.WARM_UP); t += WARM_COOL_SEC
         }
         val reservedForCool = if (coolDown && total - t > WARM_COOL_SEC) WARM_COOL_SEC else 0
-        val intervals = (total - t - reservedForCool) / INTERVAL_SEC
-        repeat(intervals) { i ->
-            phases += Phase(t, t + INTERVAL_SEC, if (i % 2 == 0) PhaseKind.SLOW else PhaseKind.FAST)
-            t += INTERVAL_SEC
+        val intervalsEnd = total - reservedForCool
+        var slowNext = true
+        while (true) {
+            val len = if (slowNext) slowSec else fastSec
+            if (t + len > intervalsEnd) break
+            phases += Phase(t, t + len, if (slowNext) PhaseKind.SLOW else PhaseKind.FAST)
+            t += len
+            slowNext = !slowNext
         }
         if (reservedForCool > 0) {
             phases += Phase(t, t + WARM_COOL_SEC, PhaseKind.COOL_DOWN); t += WARM_COOL_SEC

@@ -35,5 +35,7 @@ fun bestStreakOf(walkDates: Collection<LocalDate>): Int {
 }
 
 /** Number of "Slow + Fast" rounds the walk will have for these settings. */
-fun roundsFor(durationMin: Int, warmUp: Boolean, coolDown: Boolean): Int =
-    WorkoutPlan.totalRounds(WorkoutPlan.build(durationMin, warmUp, coolDown))
+fun roundsFor(
+    durationMin: Int, warmUp: Boolean, coolDown: Boolean,
+    slowMin: Int = WorkoutPlan.DEFAULT_INTERVAL_MIN, fastMin: Int = WorkoutPlan.DEFAULT_INTERVAL_MIN,
+): Int = WorkoutPlan.totalRounds(WorkoutPlan.build(durationMin, warmUp, coolDown, slowMin, fastMin))

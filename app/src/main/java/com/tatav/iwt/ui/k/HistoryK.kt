@@ -61,6 +61,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tatav.iwt.R
 import com.tatav.iwt.data.WorkoutHistoryViewModel
+import com.tatav.iwt.plans.WalkLite
+import com.tatav.iwt.report.WeeklyReport
 import com.tatav.iwt.ui.components.Torii
 import com.tatav.iwt.ui.theme.IWTTheme
 import com.tatav.iwt.ui.theme.IwtCorners
@@ -88,11 +90,19 @@ data class HistoryWalk(
     val minutes: Int,
     val rounds: Int,
     val completed: Boolean,
+    /** Seconds of fast walking in this walk (feeds the weekly report). */
+    val fastSec: Int = 0,
 )
 
 /** History (design K), wired to the history view model. [onChanged] runs after a walk is deleted. */
 @Composable
-fun HistoryK(viewModel: WorkoutHistoryViewModel, onBack: () -> Unit, onChanged: () -> Unit = {}) {
+fun HistoryK(
+    viewModel: WorkoutHistoryViewModel,
+    onBack: () -> Unit,
+    onChanged: () -> Unit = {},
+    isPro: Boolean = false,
+    onOpenPaywall: () -> Unit = {},
+) {
     val sessions by viewModel.sessions.collectAsState()
     val context = LocalContext.current
     val colors = IwtTheme.colors
@@ -105,6 +115,7 @@ fun HistoryK(viewModel: WorkoutHistoryViewModel, onBack: () -> Unit, onChanged: 
                 minutes = it.durationMinutes,
                 rounds = roundsOfIntervalTypes(it.intervals.map { i -> i.type }),
                 completed = isCompletedNote(it.notes),
+                fastSec = WeeklyReport.fastSecondsOf(it.intervals.map { i -> i.type to i.durationSeconds }, it.durationMinutes),
             )
         }
     }
@@ -126,6 +137,9 @@ fun HistoryK(viewModel: WorkoutHistoryViewModel, onBack: () -> Unit, onChanged: 
                 onChanged()
             }
         },
+        isPro = isPro,
+        onOpenPaywall = onOpenPaywall,
+        onShareReport = { shareWeeklyCard(context, colors, weeklyShareData(context, it)) },
     )
 }
 
@@ -136,9 +150,15 @@ fun HistoryKContent(
     onBack: () -> Unit,
     onShare: (Long) -> Unit,
     onDelete: (Long) -> Unit,
+    isPro: Boolean = false,
+    onOpenPaywall: () -> Unit = {},
+    onShareReport: (WeeklyReport.Report) -> Unit = {},
 ) {
     val c = IwtTheme.colors
     val today = now.toLocalDate()
+    val report = remember(walks, today) {
+        WeeklyReport.report(walks.map { WalkLite(it.at.toLocalDate(), it.minutes, it.fastSec) }, WeeklyReport.lastFullWeekStart(today))
+    }
     val dates = remember(walks) { walks.map { it.at.toLocalDate() }.toSet() }
     val earned = remember(walks) { gatesEarned(walks.size, dates) }
     val progress = remember(walks, today) { gateProgress(walks.size, currentStreakOf(dates, today), earned) }
@@ -169,6 +189,11 @@ fun HistoryKContent(
                 item { Box(Modifier.padding(horizontal = IwtDimens.screenPadding)) { MonthCalendar(YearMonth.from(today), today, dates) } }
             }
             item { Box(Modifier.padding(horizontal = IwtDimens.screenPadding, vertical = 20.dp)) { GatePath(earned, progress, onGate = { openGate = it }) } }
+            item(key = "weekly-report") {
+                Box(Modifier.padding(horizontal = IwtDimens.screenPadding).padding(bottom = 16.dp)) {
+                    WeeklyReportSection(report, isPro, onShare = { onShareReport(report) }, onOpenPaywall = onOpenPaywall)
+                }
+            }
             if (walks.isEmpty()) {
                 item { EmptyState() }
             } else {

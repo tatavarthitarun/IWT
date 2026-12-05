@@ -179,6 +179,9 @@ fun PaywallKContent(
         Column {
             Hairline()
             Perk(R.string.pro_perk_no_ads)
+            Perk(R.string.pro_perk_intervals)
+            Perk(R.string.pro_perk_plans)
+            Perk(R.string.pro_perk_report)
             Perk(R.string.pro_perk_themes)
             Perk(R.string.pro_perk_icon)
         }
@@ -271,7 +274,7 @@ private fun OutlineButton(label: String, onClick: () -> Unit) {
 private fun Perk(res: Int) {
     val c = IwtTheme.colors
     Column {
-        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
             Text("◆", style = TextStyle(fontSize = 11.sp, color = c.gold), modifier = Modifier.padding(top = 4.dp).clearAndSetSemantics { })
             Text(stringResource(res), style = TextStyle(fontFamily = IwtSans, fontSize = 15.sp, lineHeight = 21.sp, color = c.ink))
         }

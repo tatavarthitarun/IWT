@@ -54,6 +54,11 @@ import com.tatav.iwt.ui.theme.IwtSans
 import com.tatav.iwt.ui.theme.IwtSerif
 import com.tatav.iwt.ui.theme.IwtTheme
 import com.tatav.iwt.ui.theme.IwtThemeName
+import com.tatav.iwt.plans.PlanLogic
+import com.tatav.iwt.plans.WalkingPlans
+import com.tatav.iwt.report.WeeklyReport
+import com.tatav.iwt.workout.IntervalPreset
+import com.tatav.iwt.workout.WalkSetup
 import com.tatav.iwt.workout.WorkoutPlan
 import java.time.LocalDate
 import java.time.LocalTime
@@ -71,6 +76,28 @@ data class HomeKState(
     val walks: Int,
     val totalMinutes: Int,
     val bestStreak: Int,
+    /** Minutes of each slow / fast phase (3 / 3 is the classic walk). */
+    val slowMin: Int = WorkoutPlan.DEFAULT_INTERVAL_MIN,
+    val fastMin: Int = WorkoutPlan.DEFAULT_INTERVAL_MIN,
+    val isPro: Boolean = false,
+    val setup: WalkSetup = WalkSetup(durationMin),
+    val presets: List<IntervalPreset> = emptyList(),
+    /** Pro with an active plan; null otherwise. */
+    val plan: PlanCardState? = null,
+    /** Pro, Monday or Tuesday, last week had walks and the card was not hidden. */
+    val weekly: WeeklyCardState? = null,
+)
+
+/** Everything the Home screen can open or change besides starting a walk. All default to no-ops so previews stay short. */
+data class HomeActions(
+    val onApplyClassic: () -> Unit = {},
+    val onApplyPreset: (IntervalPreset) -> Unit = {},
+    val onEditPresets: () -> Unit = {},
+    val onOpenPaywall: () -> Unit = {},
+    val onOpenPlans: () -> Unit = {},
+    val onUsePlanLength: (Int) -> Unit = {},
+    val onOpenReport: () -> Unit = {},
+    val onDismissReport: () -> Unit = {},
 )
 
 /** Idle Home (design K), wired to the ViewModel. Shown only while no walk is running. */
@@ -81,21 +108,62 @@ fun HomeK(
     onShowHistory: () -> Unit,
     onShowSettings: () -> Unit,
     adSlot: @Composable () -> Unit = {},
+    isPro: Boolean = false,
+    onOpenPaywall: () -> Unit = {},
+    onOpenPresets: () -> Unit = {},
+    onOpenPlans: () -> Unit = {},
 ) {
     val ui by viewModel.uiState.collectAsState()
     val settings by viewModel.settings.collectAsState()
     val summary by viewModel.walkSummary.collectAsState()
+    val presets by viewModel.presets.collectAsState()
+    val activePlan by viewModel.plan.collectAsState()
+    val dismissed by viewModel.weeklyDismissed.collectAsState()
     val now = LocalTime.now()
+    val today = LocalDate.now()
+    // What will really be walked: Pro lengths only while Pro is on (a lapsed Pro sees the classic walk).
+    val setup = remember(settings, isPro) {
+        WalkSetup(settings.workoutDuration, settings.slowMin, settings.fastMin, settings.includeWarmUp, settings.includeCoolDown)
+            .forTier(isPro, com.tatav.iwt.BuildConfig.DEBUG)
+    }
+    val planCard = remember(activePlan, summary.walks, today, isPro) {
+        if (!isPro) null else activePlan?.let { ap ->
+            val progress = PlanLogic.progress(WalkingPlans.of(ap.id), ap.start, today, summary.walks)
+            PlanCardState(
+                planId = ap.id,
+                week = (progress.currentWeek ?: (progress.plan.totalWeeks - 1)) + 1,
+                totalWeeks = progress.plan.totalWeeks,
+                done = progress.currentDone,
+                target = progress.currentTarget?.walks ?: 0,
+                nextMinutes = progress.nextMinutes,
+                weekMet = progress.currentWeekMet,
+                finished = progress.finished,
+            )
+        }
+    }
+    val weekly = remember(summary.walks, today, dismissed, isPro) {
+        if (!isPro) null else {
+            val report = WeeklyReport.report(summary.walks, WeeklyReport.lastFullWeekStart(today))
+            if (WeeklyReport.showHomeCard(today, report, dismissed)) WeeklyCardState(report.weekStart, report.totals.walks, report.totals.minutes) else null
+        }
+    }
     val state = HomeKState(
         period = dayPeriodForHour(now.hour),
-        today = LocalDate.now(),
+        today = today,
         streak = ui.userStats.dailyStreak,
-        durationMin = settings.workoutDuration,
-        rounds = roundsFor(settings.workoutDuration, settings.includeWarmUp, settings.includeCoolDown),
+        durationMin = setup.durationMin,
+        rounds = roundsFor(setup.durationMin, setup.warmUp, setup.coolDown, setup.slowMin, setup.fastMin),
         walkDates = summary.walkDates,
         walks = ui.userStats.totalWorkouts,
         totalMinutes = ui.userStats.totalMinutes,
         bestStreak = summary.bestStreak,
+        slowMin = setup.slowMin,
+        fastMin = setup.fastMin,
+        isPro = isPro,
+        setup = setup,
+        presets = presets,
+        plan = planCard,
+        weekly = weekly,
     )
     HomeKContent(
         state = state,
@@ -104,6 +172,16 @@ fun HomeK(
         onShowHistory = onShowHistory,
         onShowSettings = onShowSettings,
         adSlot = adSlot,
+        actions = HomeActions(
+            onApplyClassic = { viewModel.applySetup(setup.copy(slowMin = 3, fastMin = 3)) },
+            onApplyPreset = { viewModel.applySetup(WalkSetup(it.totalMin, it.slowMin, it.fastMin, it.warmUp, it.coolDown)) },
+            onEditPresets = onOpenPresets,
+            onOpenPaywall = onOpenPaywall,
+            onOpenPlans = onOpenPlans,
+            onUsePlanLength = { viewModel.updateSettings(settings.copy(workoutDuration = it)) },
+            onOpenReport = onShowHistory,
+            onDismissReport = { weekly?.let { viewModel.dismissWeeklyCard(it.weekStart) } },
+        ),
     )
 }
 
@@ -116,6 +194,7 @@ fun HomeKContent(
     onShowSettings: () -> Unit,
     /** Free users: a small banner pinned under the scrolling content. Takes no space when empty. */
     adSlot: @Composable () -> Unit = {},
+    actions: HomeActions = HomeActions(),
 ) {
     val c = IwtTheme.colors
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding()) {
@@ -128,11 +207,22 @@ fun HomeKContent(
         Hairline()
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             MinutesRing(state.durationMin)
-            PlanLine(state.rounds)
+            PlanLine(state.rounds, state.slowMin, state.fastMin)
             DurationPicker(state.durationMin, onDurationChange)
+            if (state.isPro) PresetRow(state.setup, state.presets, actions.onApplyClassic, actions.onApplyPreset, actions.onEditPresets)
             StartButton(onStartWalk)
         }
         Hairline()
+        state.weekly?.let { WeeklyHomeCard(it, actions.onOpenReport, actions.onDismissReport) }
+        val plan = state.plan
+        if (plan != null) {
+            PlanCard(plan, state.durationMin, actions.onOpenPlans, actions.onUsePlanLength)
+        } else {
+            HomeLinkRow(stringResource(R.string.home_plans_title), stringResource(R.string.home_plans_sub), showPro = !state.isPro, onClick = if (state.isPro) actions.onOpenPlans else actions.onOpenPaywall)
+        }
+        if (!state.isPro) {
+            HomeLinkRow(stringResource(R.string.home_own_title), stringResource(R.string.home_own_sub), showPro = true, onClick = actions.onOpenPaywall)
+        }
         WeekSection(state)
         StatsRow(state)
     }
@@ -211,17 +301,16 @@ private fun MinutesRing(minutes: Int) {
 }
 
 @Composable
-private fun PlanLine(rounds: Int) {
+private fun PlanLine(rounds: Int, slowMin: Int, fastMin: Int) {
     val c = IwtTheme.colors
     val body = TextStyle(fontFamily = IwtSans, fontSize = 15.sp, color = c.ink)
-    val minutes = WorkoutPlan.INTERVAL_SEC / 60
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(
             androidx.compose.ui.text.buildAnnotatedString {
                 pushStyle(androidx.compose.ui.text.SpanStyle(color = c.matcha, fontWeight = FontWeight.SemiBold))
                 append(stringResource(R.string.home_slow))
                 pop()
-                append(" $minutes")
+                append(" $slowMin")
             },
             style = body,
         )
@@ -231,7 +320,7 @@ private fun PlanLine(rounds: Int) {
                 pushStyle(androidx.compose.ui.text.SpanStyle(color = c.red, fontWeight = FontWeight.SemiBold))
                 append(stringResource(R.string.home_fast))
                 pop()
-                append(" $minutes")
+                append(" $fastMin")
             },
             style = body,
         )
@@ -251,7 +340,9 @@ private fun isDebuggableBuild(context: android.content.Context): Boolean =
 internal fun DurationPicker(selected: Int, onSelect: (Int) -> Unit) {
     val c = IwtTheme.colors
     val context = androidx.compose.ui.platform.LocalContext.current
-    val durations = remember { if (isDebuggableBuild(context)) listOf(TEST_DURATION) + DURATIONS else DURATIONS }
+    val base = remember { if (isDebuggableBuild(context)) listOf(TEST_DURATION) + DURATIONS else DURATIONS }
+    // A Pro length such as 35 minutes shows up as its own highlighted segment.
+    val durations = if (selected in base) base else (base + selected).sorted()
     Row(
         Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(IwtCorners.button).border(1.dp, c.line, IwtCorners.button).padding(1.dp),
     ) {

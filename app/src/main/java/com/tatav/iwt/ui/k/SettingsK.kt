@@ -197,6 +197,11 @@ fun SettingsKContent(
             Head(R.string.settings_head_cues)
             SwitchRow(R.string.settings_voice, R.string.settings_voice_sub, settings.voiceEnabled) { onSettingsChange(settings.copy(voiceEnabled = it)) }
             if (voiceMissing) VoiceMissingNote(onInstallVoice)
+            if (settings.voiceEnabled) {
+                SwitchRow(R.string.settings_halfway, R.string.settings_halfway_sub, settings.halfwayCall) { onSettingsChange(settings.copy(halfwayCall = it)) }
+                SwitchRow(R.string.settings_countdown, R.string.settings_countdown_sub, settings.finalCountdown) { onSettingsChange(settings.copy(finalCountdown = it)) }
+                SwitchRow(R.string.settings_encourage, R.string.settings_encourage_sub, settings.encouragement) { onSettingsChange(settings.copy(encouragement = it)) }
+            }
             SwitchRow(R.string.settings_vibration, R.string.settings_vibration_sub, settings.hapticEnabled) { onSettingsChange(settings.copy(hapticEnabled = it)) }
 
             Head(R.string.settings_pro_row)
@@ -327,7 +332,7 @@ private fun Head(res: Int) {
 }
 
 @Composable
-private fun SwitchRow(label: Int, sub: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(label: Int, sub: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
     val c = IwtTheme.colors
     val title = stringResource(label)
     Column {
