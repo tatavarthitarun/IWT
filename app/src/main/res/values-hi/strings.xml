@@ -473,4 +473,22 @@
     <string name="sounds_announce_on">%1$s चालू</string>
     <string name="sounds_announce_off">%1$s बंद</string>
     <string name="sounds_volume_desc">%1$s की आवाज़</string>
+
+    <!-- App tour (M5f): spoken by the guide voice; clips in assets/voice/<voice>/<lang>/tour_N.ogg -->
+    <string name="tour_line_1">यह है आपकी सैर: पहले धीरे, फिर तेज़, और ऐसे कुछ बार।</string>
+    <string name="tour_line_2">कितनी देर चलना है, यह चुनिए। तीस मिनट की सैर सबसे जानी-मानी है।</string>
+    <string name="tour_line_3">स्टार्ट दबाइए, फिर फ़ोन जेब में रख लीजिए। रफ़्तार कब बदलनी है, मेरी आवाज़ बताएगी।</string>
+    <string name="tour_line_4">आपकी सैर और द्वार यहाँ हैं। आवाज़ें और सेटिंग्स यहाँ।</string>
+    <string name="tour_line_5">फ़ोन जेब में ही रहने दीजिए। बस मेरी आवाज़ सुनते रहिए।</string>
+    <string name="tour_line_6">यह कंपन और मेरी आवाज़ का मतलब है: अब रफ़्तार बदलिए।</string>
+    <string name="tour_line_7">हर लाल सूरज एक सैर है। और चलिए, अगला तोरी द्वार खुलेगा।</string>
+    <string name="tour_line_8">चुनने के लिए किसी मुहर को दबाइए। बंद करने के लिए फिर से दबाइए।</string>
+    <string name="tour_skip">छोड़ें</string>
+    <string name="tour_next">आगे</string>
+    <string name="tour_done">हो गया</string>
+    <string name="tour_guide">गाइड</string>
+    <string name="tour_mute">गाइड की आवाज़ बंद करें</string>
+    <string name="tour_unmute">गाइड की आवाज़ चालू करें</string>
+    <string name="tour_again">टूर फिर से देखें</string>
+    <string name="tour_step_of">चरण %1$d / %2$d</string>
 </resources>

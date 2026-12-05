@@ -473,4 +473,22 @@
     <string name="sounds_announce_on">%1$s ఆన్</string>
     <string name="sounds_announce_off">%1$s ఆఫ్</string>
     <string name="sounds_volume_desc">%1$s వాల్యూమ్</string>
+
+    <!-- App tour (M5f): spoken by the guide voice; clips in assets/voice/<voice>/<lang>/tour_N.ogg -->
+    <string name="tour_line_1">ఇది మీ నడక: ముందు నెమ్మదిగా, తర్వాత వేగంగా, ఇలా కొన్ని సార్లు.</string>
+    <string name="tour_line_2">ఎంతసేపు నడవాలో ఎంచుకోండి. ముప్పై నిమిషాల నడక అసలైన పద్ధతి.</string>
+    <string name="tour_line_3">స్టార్ట్ నొక్కి, ఫోన్‌ను జేబులో పెట్టుకోండి. వేగం ఎప్పుడు మార్చాలో నేను చెబుతాను.</string>
+    <string name="tour_line_4">మీ నడకలు, ద్వారాలు ఇక్కడ ఉంటాయి. శబ్దాలు, సెట్టింగ్‌లు ఇక్కడ.</string>
+    <string name="tour_line_5">ఫోన్ జేబులోనే ఉంచండి. నా గొంతు వింటూ ఉండండి చాలు.</string>
+    <string name="tour_line_6">ఈ వైబ్రేషన్, నా గొంతు అంటే: ఇప్పుడు వేగం మార్చండి.</string>
+    <string name="tour_line_7">ప్రతి ఎర్రని సూర్యుడు ఒక నడక. ఇంకా నడవండి, తర్వాతి తోరి ద్వారం తెరుచుకుంటుంది.</string>
+    <string name="tour_line_8">ఎంచుకోవడానికి ముద్రను నొక్కండి. ఆపడానికి మళ్ళీ నొక్కండి.</string>
+    <string name="tour_skip">దాటవేయి</string>
+    <string name="tour_next">తర్వాత</string>
+    <string name="tour_done">పూర్తయింది</string>
+    <string name="tour_guide">గైడ్</string>
+    <string name="tour_mute">గైడ్ వాయిస్ ఆపండి</string>
+    <string name="tour_unmute">గైడ్ వాయిస్ ఆన్ చేయండి</string>
+    <string name="tour_again">టూర్ మళ్లీ చూపించు</string>
+    <string name="tour_step_of">దశ %1$d / %2$d</string>
 </resources>

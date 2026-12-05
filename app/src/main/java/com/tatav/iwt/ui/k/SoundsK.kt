@@ -113,16 +113,25 @@ fun SoundsK(settings: AppSettings, onSettingsChange: (AppSettings) -> Unit, onBa
             WalkVoice.entries.filter { v -> preview.available(v, clipLanguage, PREVIEW_CLIP) }.toSet()
         }
     }
+    val tourTargets = remember { TourTargets() }
+    Box(Modifier.fillMaxSize()) {
     SoundsKContent(
         settings = settings,
         onSettingsChange = onSettingsChange,
         onBack = onBack,
+        tourTargets = tourTargets,
         previewable = previewable.orEmpty(),
         previewLoading = previewable == null,
         onPreviewVoice = { preview.play(it, clipLanguage, PREVIEW_CLIP) },
         voiceMissing = voiceMissing,
         onInstallVoice = { installVoice(context) },
     )
+    // First visit: circle the three seals.
+    TourHost(
+        tip = TourTip.SOUNDS, steps = listOf(TourLogic.SOUNDS_STEP), targets = tourTargets,
+        walkVoice = settings.walkVoice, voiceEnabled = settings.voiceEnabled,
+    )
+    }
 }
 
 /** Opens the phone's "install voice data" screen. Not every phone has one, so failure is silent. */
@@ -145,6 +154,8 @@ fun SoundsKContent(
     onPreviewVoice: (WalkVoice) -> Unit = {},
     voiceMissing: Boolean = false,
     onInstallVoice: () -> Unit = {},
+    /** Where the app tour finds the three seals. Null in previews. */
+    tourTargets: TourTargets? = null,
 ) {
     val c = IwtTheme.colors
     val view = LocalView.current
@@ -205,7 +216,7 @@ fun SoundsKContent(
                 modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
             )
             Hairline()
-            Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp), horizontalArrangement = Arrangement.SpaceAround) {
+            Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp).tourTarget(tourTargets, TourTarget.SOUND_SEALS), horizontalArrangement = Arrangement.SpaceAround) {
                 SoundSeal.entries.forEach { seal ->
                     SoundSealButton(
                         seal = seal,

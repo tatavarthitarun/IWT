@@ -192,9 +192,12 @@ fun HomeK(
         weekly = weekly,
         loading = !statsLoaded,
     )
+    val tourTargets = remember { TourTargets() }
+    Box(Modifier.fillMaxSize()) {
     HomeKContent(
         state = state,
         motion = motion,
+        tourTargets = tourTargets,
         onDurationChange = { viewModel.updateSettings(settings.copy(workoutDuration = it)) },
         onStartWalk = onStartWalk,
         onShowHistory = onShowHistory,
@@ -211,6 +214,13 @@ fun HomeK(
             onDismissReport = { weekly?.let { viewModel.dismissWeeklyCard(it.weekStart) } },
         ),
     )
+    // First visit (and once for people who updated): a short guided tour of Home. Needs saved walks loaded and positions known.
+    TourHost(
+        tip = TourTip.HOME, steps = TourLogic.HOME_STEPS, targets = tourTargets,
+        walkVoice = settings.walkVoice, voiceEnabled = settings.voiceEnabled,
+        ready = statsLoaded, analytics = true,
+    )
+    }
 }
 
 @Composable
@@ -224,6 +234,8 @@ fun HomeKContent(
     adSlot: @Composable () -> Unit = {},
     actions: HomeActions = HomeActions(),
     motion: HomeMotion = HomeMotion.None,
+    /** Where the app tour finds the things it circles. Null in previews. */
+    tourTargets: TourTargets? = null,
 ) {
     val c = IwtTheme.colors
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding()) {
@@ -232,11 +244,11 @@ fun HomeKContent(
             .verticalScroll(rememberScrollState()).padding(horizontal = IwtDimens.screenPadding, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Header(state, onShowHistory, onShowSettings)
+        Header(state, onShowHistory, onShowSettings, tourTargets)
         Hairline()
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            MinutesRing(state.durationMin, motion.ring)
-            PlanLine(state.rounds, state.slowMin, state.fastMin)
+            MinutesRing(state.durationMin, motion.ring, tourTargets)
+            PlanLine(state.rounds, state.slowMin, state.fastMin, Modifier.tourTarget(tourTargets, TourTarget.PLAN_LINE))
             var picker by remember { mutableStateOf(false) }
             val matched = matchedPreset(state.setup, state.presets)
             val ownLabel = if (state.isPro && matched != null) matched.name else stringResource(R.string.home_own_segment)
@@ -253,8 +265,8 @@ fun HomeKContent(
                     }
                 },
             )
-            DurationPicker(state.durationMin, onDurationChange, own = own)
-            StartButton(onStartWalk)
+            DurationPicker(state.durationMin, onDurationChange, own = own, modifier = Modifier.tourTarget(tourTargets, TourTarget.MINUTES))
+            StartButton(onStartWalk, Modifier.tourTarget(tourTargets, TourTarget.START))
             if (picker) {
                 OwnPickerDialog(
                     setup = state.setup, presets = state.presets,
@@ -276,7 +288,7 @@ fun HomeKContent(
 }
 
 @Composable
-private fun Header(state: HomeKState, onShowHistory: () -> Unit, onShowSettings: () -> Unit) {
+private fun Header(state: HomeKState, onShowHistory: () -> Unit, onShowSettings: () -> Unit, tourTargets: TourTargets? = null) {
     val c = IwtTheme.colors
     val greeting = stringResource(when (state.period) {
         DayPeriod.MORNING -> R.string.home_greeting_morning
@@ -302,11 +314,11 @@ private fun Header(state: HomeKState, onShowHistory: () -> Unit, onShowSettings:
             }
         }
         Row {
-            HeaderIcon(stringResource(R.string.a11y_history), onShowHistory) { s ->
+            HeaderIcon(stringResource(R.string.a11y_history), onShowHistory, Modifier.tourTarget(tourTargets, TourTarget.HEADER_HISTORY)) { s ->
                 drawPath(svgPath("M3 12a9 9 0 1 0 3-6.7L3 8"), c.ink, style = s)
                 drawPath(svgPath("M3 3v5h5M12 7v5l3 2"), c.ink, style = s)
             }
-            HeaderIcon(stringResource(R.string.a11y_settings), onShowSettings) { s ->
+            HeaderIcon(stringResource(R.string.a11y_settings), onShowSettings, Modifier.tourTarget(tourTargets, TourTarget.HEADER_MENU)) { s ->
                 drawPath(svgPath("M4 7h16M4 12h16M4 17h16"), c.ink, style = s)
             }
         }
@@ -314,9 +326,9 @@ private fun Header(state: HomeKState, onShowHistory: () -> Unit, onShowSettings:
 }
 
 @Composable
-private fun HeaderIcon(description: String, onClick: () -> Unit, draw: androidx.compose.ui.graphics.drawscope.DrawScope.(Stroke) -> Unit) {
+private fun HeaderIcon(description: String, onClick: () -> Unit, tourModifier: Modifier, draw: androidx.compose.ui.graphics.drawscope.DrawScope.(Stroke) -> Unit) {
     Box(
-        Modifier.size(IwtDimens.minTouch).clip(CircleShape)
+        Modifier.size(IwtDimens.minTouch).then(tourModifier).clip(CircleShape)
             .semantics { contentDescription = description }
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -324,11 +336,11 @@ private fun HeaderIcon(description: String, onClick: () -> Unit, draw: androidx.
 }
 
 @Composable
-private fun MinutesRing(minutes: Int, ringModifier: Modifier = Modifier) {
+private fun MinutesRing(minutes: Int, ringModifier: Modifier = Modifier, tourTargets: TourTargets? = null) {
     val c = IwtTheme.colors
     val reduceMotion = rememberReduceMotion()
     // shared-element modifier first, so the ring can grow into the Walk timer ring
-    Box(ringModifier.size(220.dp), contentAlignment = Alignment.Center) {
+    Box(ringModifier.size(220.dp).tourTarget(tourTargets, TourTarget.RING), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(220.dp)) {
             val centre = Offset(size.width / 2, size.height / 2)
             val r = 104.dp.toPx()
@@ -364,10 +376,10 @@ private fun MinutesRing(minutes: Int, ringModifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun PlanLine(rounds: Int, slowMin: Int, fastMin: Int) {
+private fun PlanLine(rounds: Int, slowMin: Int, fastMin: Int, modifier: Modifier = Modifier) {
     val c = IwtTheme.colors
     val body = TextStyle(fontFamily = IwtSans, fontSize = 15.sp, color = c.ink)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(
             androidx.compose.ui.text.buildAnnotatedString {
                 pushStyle(androidx.compose.ui.text.SpanStyle(color = c.matcha, fontWeight = FontWeight.SemiBold))
@@ -403,7 +415,7 @@ private fun isDebuggableBuild(context: android.content.Context): Boolean =
 data class OwnSegment(val label: String, val showPro: Boolean, val selected: Boolean, val description: String, val onClick: () -> Unit)
 
 @Composable
-internal fun DurationPicker(selected: Int, onSelect: (Int) -> Unit, own: OwnSegment? = null) {
+internal fun DurationPicker(selected: Int, onSelect: (Int) -> Unit, own: OwnSegment? = null, modifier: Modifier = Modifier) {
     val c = IwtTheme.colors
     val context = androidx.compose.ui.platform.LocalContext.current
     val reduceMotion = rememberReduceMotion()
@@ -419,7 +431,7 @@ internal fun DurationPicker(selected: Int, onSelect: (Int) -> Unit, own: OwnSegm
     val glide = rememberGlide(target, reduceMotion)
     val density = androidx.compose.ui.platform.LocalDensity.current
 
-    Box(Modifier.fillMaxWidth().clip(IwtCorners.button).border(1.dp, c.line, IwtCorners.button).padding(1.dp)) {
+    Box(Modifier.fillMaxWidth().clip(IwtCorners.button).border(1.dp, c.line, IwtCorners.button).then(modifier).padding(1.dp)) {
         if (glide.placed && target != null) {
             Box(
                 Modifier.offset { IntOffset(glide.start.value.roundToInt(), 0) }
@@ -541,11 +553,11 @@ private fun OwnPickerRow(name: String, sub: String, selected: Boolean, desc: Str
 }
 
 @Composable
-private fun StartButton(onClick: () -> Unit) {
+private fun StartButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = IwtTheme.colors
     val source = remember { MutableInteractionSource() }
     Box(
-        Modifier.fillMaxWidth().height(IwtDimens.primaryButtonHeight)
+        modifier.fillMaxWidth().height(IwtDimens.primaryButtonHeight)
             .pressScale(source)
             .clip(IwtCorners.button).background(c.red)
             .clickable(interactionSource = source, indication = LocalIndication.current, role = Role.Button, onClick = onClick),

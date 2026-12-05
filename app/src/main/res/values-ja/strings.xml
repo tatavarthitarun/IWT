@@ -466,4 +466,22 @@
     <string name="sounds_announce_on">%1$sをオン</string>
     <string name="sounds_announce_off">%1$sをオフ</string>
     <string name="sounds_volume_desc">%1$sの音量</string>
+
+    <!-- App tour (M5f): spoken by the guide voice; clips in assets/voice/<voice>/<lang>/tour_N.ogg -->
+    <string name="tour_line_1">これがあなたのウォーキングです。ゆっくり、そして速く、を何回か繰り返します。</string>
+    <string name="tour_line_2">時間を選んでください。三十分が基本のウォーキングです。</string>
+    <string name="tour_line_3">スタートを押したら、スマホはポケットへ。ペースを変えるときは、私がお知らせします。</string>
+    <string name="tour_line_4">歩いた記録と鳥居はここ。サウンドと設定はこちらです。</string>
+    <string name="tour_line_5">スマホはポケットのままで大丈夫。私の声を聞いていてください。</string>
+    <string name="tour_line_6">この振動と私の声が合図です。今、ペースを変えましょう。</string>
+    <string name="tour_line_7">赤い太陽は、一回のウォーキングのしるし。歩くほど、次の鳥居が開きます。</string>
+    <string name="tour_line_8">はんこをタップして選びます。もう一度タップでオフになります。</string>
+    <string name="tour_skip">スキップ</string>
+    <string name="tour_next">次へ</string>
+    <string name="tour_done">完了</string>
+    <string name="tour_guide">ガイド</string>
+    <string name="tour_mute">ガイドの音声をミュート</string>
+    <string name="tour_unmute">ガイドの音声をオンにする</string>
+    <string name="tour_again">ツアーをもう一度見る</string>
+    <string name="tour_step_of">%1$d / %2$d ステップ</string>
 </resources>

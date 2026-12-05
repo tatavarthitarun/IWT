@@ -94,15 +94,20 @@ fun WalkK(viewModel: WorkoutViewModel, adSlot: @Composable () -> Unit = {}, ring
     val activity = LocalContext.current.findActivity()
     // Back never stops a walk: it just sends the app to the background (the walk keeps running).
     BackHandler { activity?.moveTaskToBack(true) }
-    WalkKContent(
-        state = state,
-        onPauseResume = { if (state.paused) viewModel.resumeWorkout() else viewModel.pauseWorkout() },
-        onEnd = viewModel::resetWorkout,
-        onToggleVoice = { viewModel.updateSettings(settings.copy(voiceEnabled = !settings.voiceEnabled)) },
-        onToggleBuzz = { viewModel.updateSettings(settings.copy(hapticEnabled = !settings.hapticEnabled)) },
-        adSlot = adSlot,
-        ringModifier = ringModifier,
-    )
+    val tip by com.tatav.iwt.WalkTips.current.collectAsState()
+    Box(Modifier.fillMaxSize()) {
+        WalkKContent(
+            state = state,
+            onPauseResume = { if (state.paused) viewModel.resumeWorkout() else viewModel.pauseWorkout() },
+            onEnd = viewModel::resetWorkout,
+            onToggleVoice = { viewModel.updateSettings(settings.copy(voiceEnabled = !settings.voiceEnabled)) },
+            onToggleBuzz = { viewModel.updateSettings(settings.copy(hapticEnabled = !settings.hapticEnabled)) },
+            adSlot = adSlot,
+            ringModifier = ringModifier,
+        )
+        // First-walk tips (spoken by the walk service): a small strip that fades away by itself, or on tap.
+        tip?.let { t -> WalkTipStrip(t.line, settings.walkVoice, onDismiss = com.tatav.iwt.WalkTips::dismiss) }
+    }
 }
 
 @Composable

@@ -109,6 +109,8 @@ fun SettingsK(
     onOpenPlans: () -> Unit = {},
     onOpenPrivacy: () -> Unit = {},
     onOpenTerms: () -> Unit = {},
+    /** Resets the app tour and goes back Home so it starts. */
+    onShowTour: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var language by remember { mutableStateOf(AppLanguage.selected()) }
@@ -141,6 +143,7 @@ fun SettingsK(
         onOpenPlans = onOpenPlans,
         onOpenPrivacy = onOpenPrivacy,
         onOpenTerms = onOpenTerms,
+        onShowTour = onShowTour,
     )
 }
 
@@ -164,6 +167,7 @@ fun SettingsKContent(
     onOpenPlans: () -> Unit = {},
     onOpenPrivacy: () -> Unit = {},
     onOpenTerms: () -> Unit = {},
+    onShowTour: () -> Unit = {},
 ) {
     val c = IwtTheme.colors
     var languageDialog by remember { mutableStateOf(false) }
@@ -268,6 +272,7 @@ fun SettingsKContent(
                 InfoRow(stringResource(R.string.settings_privacy_choices), stringResource(R.string.settings_privacy_choices_sub), null, onClick = onPrivacyOptions, chevron = true)
             }
             InfoRow(stringResource(R.string.settings_rate), stringResource(R.string.settings_rate_sub), null, onClick = onRate, chevron = true)
+            InfoRow(stringResource(R.string.tour_again), null, null, onClick = onShowTour, chevron = true)
             InfoRow(stringResource(R.string.settings_version), null, versionName)
 
             if (showDeveloper) {

@@ -468,6 +468,8 @@ open class IwtActivity : AppCompatActivity() {
                                     onChanged = viewModel::reloadFromHistory,
                                     isPro = isPro,
                                     onOpenPaywall = { navController.navigate("paywall") },
+                                    walkVoice = settings.walkVoice,
+                                    voiceEnabled = settings.voiceEnabled,
                                 )
                             }
                         }
@@ -475,6 +477,8 @@ open class IwtActivity : AppCompatActivity() {
                             ScreenArrival(this) {
                                 LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("settings") }
                                 val settingsState by viewModel.settings.collectAsState()
+                                val tourContext = LocalContext.current
+                                val tourScope = rememberCoroutineScope()
                                 SettingsK(
                                     settings = settingsState,
                                     onSettingsChange = viewModel::updateSettings,
@@ -493,6 +497,12 @@ open class IwtActivity : AppCompatActivity() {
                                     onOpenPlans = { navController.navigate("plans") },
                                     onOpenPrivacy = { navController.navigate("privacy") },
                                     onOpenTerms = { navController.navigate("terms") },
+                                    onShowTour = {
+                                        tourScope.launch {
+                                            resetTour(tourContext)
+                                            navController.popBackStack("home", false)
+                                        }
+                                    },
                                 )
                             }
                         }

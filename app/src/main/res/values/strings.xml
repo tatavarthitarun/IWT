@@ -530,4 +530,22 @@
     <string name="sounds_announce_on">%1$s on</string>
     <string name="sounds_announce_off">%1$s off</string>
     <string name="sounds_volume_desc">%1$s volume</string>
+
+    <!-- App tour (M5f): spoken by the guide voice; clips in assets/voice/<voice>/<lang>/tour_N.ogg -->
+    <string name="tour_line_1">This is your walk: slow, then fast, a few rounds.</string>
+    <string name="tour_line_2">Pick how long. Thirty minutes is the classic walk.</string>
+    <string name="tour_line_3">Tap Start, then put your phone in your pocket. I\'ll tell you when to change pace.</string>
+    <string name="tour_line_4">Your walks and gates live here. Sounds and settings, here.</string>
+    <string name="tour_line_5">Phone in your pocket is fine. Just listen for my voice.</string>
+    <string name="tour_line_6">That buzz and my voice mean: change pace now.</string>
+    <string name="tour_line_7">Each red sun is a walk. Walk more to open the next torii gate.</string>
+    <string name="tour_line_8">Tap a seal to choose. Tap it again to turn it off.</string>
+    <string name="tour_skip">Skip</string>
+    <string name="tour_next">Next</string>
+    <string name="tour_done">Done</string>
+    <string name="tour_guide">Guide</string>
+    <string name="tour_mute">Mute the guide</string>
+    <string name="tour_unmute">Unmute the guide</string>
+    <string name="tour_again">Show the tour again</string>
+    <string name="tour_step_of">Step %1$d of %2$d</string>
 </resources>

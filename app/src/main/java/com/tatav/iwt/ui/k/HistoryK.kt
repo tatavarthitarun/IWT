@@ -117,6 +117,8 @@ fun HistoryK(
     onChanged: () -> Unit = {},
     isPro: Boolean = false,
     onOpenPaywall: () -> Unit = {},
+    walkVoice: com.tatav.iwt.workout.WalkVoice = com.tatav.iwt.workout.WalkVoice.DEFAULT,
+    voiceEnabled: Boolean = true,
 ) {
     val sessions by viewModel.sessions.collectAsState()
     val loaded by viewModel.loaded.collectAsState()
@@ -135,9 +137,12 @@ fun HistoryK(
             )
         }
     }
+    val tourTargets = remember { TourTargets() }
+    Box(Modifier.fillMaxSize()) {
     HistoryKContent(
         walks = walks,
         now = LocalDateTime.now(),
+        tourTargets = tourTargets,
         onBack = onBack,
         onShare = { id ->
             // same K card as the Finish screen; streak = days in a row as of that walk's own date
@@ -159,6 +164,12 @@ fun HistoryK(
         // Walks already in memory (from an earlier visit) show at once; only a truly empty first read waits.
         loading = !loaded && sessions.isEmpty(),
     )
+    // First visit: circle the torii path and say what it is.
+    TourHost(
+        tip = TourTip.HISTORY, steps = listOf(TourLogic.HISTORY_STEP), targets = tourTargets,
+        walkVoice = walkVoice, voiceEnabled = voiceEnabled, ready = loaded || sessions.isNotEmpty(),
+    )
+    }
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -174,6 +185,8 @@ fun HistoryKContent(
     onShareReport: (WeeklyReport.Report) -> Unit = {},
     /** True until the first read of saved walks is done: a soft placeholder shows instead of the empty screen. */
     loading: Boolean = false,
+    /** Where the app tour finds the torii path. Null in previews. */
+    tourTargets: TourTargets? = null,
 ) {
     val c = IwtTheme.colors
     val reduceMotion = rememberReduceMotion()
@@ -262,7 +275,7 @@ fun HistoryKContent(
                         }
                         item {
                             Box(g.padding(horizontal = IwtDimens.screenPadding, vertical = 14.dp)) {
-                                GatePath(earned, progress, onGate = { openGate = it }, lineFrac = { lineFrac.value }, toriiFor = toriiFor)
+                                GatePath(earned, progress, onGate = { openGate = it }, lineFrac = { lineFrac.value }, toriiFor = toriiFor, rowModifier = Modifier.tourTarget(tourTargets, TourTarget.HISTORY_PATH))
                             }
                         }
                         item(key = "weekly-report") {
@@ -473,6 +486,8 @@ private fun gateLabelRes(m: Milestone) = when (m) {
 private fun GatePath(
     earned: Set<Milestone>, progress: GateProgress, onGate: (Milestone) -> Unit,
     lineFrac: () -> Float = { 1f }, toriiFor: @Composable (Milestone) -> Modifier = { Modifier },
+    /** The app tour circles the row of gates. */
+    rowModifier: Modifier = Modifier,
 ) {
     val c = IwtTheme.colors
     val prefix = Milestone.entries.takeWhile { it in earned }.size
@@ -486,7 +501,7 @@ private fun GatePath(
             Text(stringResource(R.string.history_path_sub), style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, color = c.muted))
         }
         Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().then(rowModifier)) {
             // the path line runs through the gate feet; red up to the last crossed gate
             Canvas(Modifier.fillMaxWidth().height(44.dp)) {
                 val half = 28.dp.toPx()

@@ -20,6 +20,8 @@ import com.tatav.iwt.notification.WalkNotification
 import com.tatav.iwt.ui.theme.IwtThemeName
 import com.tatav.iwt.sound.WalkMusic
 import com.tatav.iwt.sound.trackFor
+import com.tatav.iwt.ui.k.TourLogic
+import com.tatav.iwt.ui.k.TourTip
 import com.tatav.iwt.workout.Cue
 import com.tatav.iwt.workout.CueSpeaker
 import com.tatav.iwt.workout.WalkVoice
@@ -71,6 +73,11 @@ class WorkoutNotificationService : Service() {
     private var musicLoading = false
     /** Music that is fading out after the walk; kept so the service waits for it and releases it. */
     private var finishingMusic: WalkMusic? = null
+    /** First-walk tips ("phone in your pocket is fine", "that buzz means change pace"): spoken here so they work with the screen off. */
+    private var tourVoice: TourVoice? = null
+    private var walkVoice = WalkVoice.DEFAULT
+    private var tipJob: Job? = null
+    private var tipHideJob: Job? = null
 
     companion object {
         private const val TAG = "WalkService"
@@ -85,6 +92,8 @@ class WorkoutNotificationService : Service() {
         private const val STALE_CUE_MS = 10_000L
         /** How often the notification is re-posted while running (progress line); the countdowns tick on their own. */
         private const val PROGRESS_REFRESH_MS = 20_000L
+        /** A tip spoken by the phone voice reports no length; hide it after this at the latest. */
+        private const val TIP_TTS_SAFETY_MS = 20_000L
 
         /** Start (or keep) the service hosting the walk. Call after [WorkoutEngine.start]/resume. */
         fun ensureRunning(context: Context) {
@@ -111,6 +120,7 @@ class WorkoutNotificationService : Service() {
         walkNotification = WalkNotification(this, uiContext, CHANNEL_ID, themeName)
         // One small DataStore read, once per walk: which voice the user picked.
         val voice = try { runBlocking(Dispatchers.IO) { loadWalkVoice(this@WorkoutNotificationService) } } catch (e: Exception) { WalkVoice.DEFAULT }
+        walkVoice = voice
         speaker = if (voice.isRecorded) ClipCueSpeaker(this, uiContext, voice, language) else TtsCueSpeaker(this, uiContext)
     }
 
@@ -126,6 +136,8 @@ class WorkoutNotificationService : Service() {
             collectorsStarted = true
             scope.launch { engine.state.collect(::onState) }
             scope.launch { for (cue in engine.cues) onCue(cue) }
+            // The walk screen's tip strip was tapped away: stop talking too.
+            scope.launch { WalkTips.current.collect { if (it == null) tourVoice?.stop() } }
         }
         // If the process died mid-walk the engine state is gone; do not restart into an empty walk.
         return START_NOT_STICKY
@@ -227,7 +239,67 @@ class WorkoutNotificationService : Service() {
             // Voice-only extras: no beep, no buzz.
             is Cue.Halfway, is Cue.TenSecondsLeft, is Cue.Countdown, is Cue.Encourage -> {}
         }
-        if (voice) speaker?.speak(cue.toSpoken())
+        if (voice) {
+            // A real cue always wins: a tip that is being spoken is cut off, never the other way round.
+            tourVoice?.stop()
+            speaker?.speak(cue.toSpoken())
+        }
+        when (cue) {
+            is Cue.Started -> maybeTip(TourTip.WALK_START, TourLogic.WALK_START_LINE)
+            is Cue.PhaseChanged -> maybeTip(TourTip.PHASE_CHANGE, TourLogic.PHASE_CHANGE_LINE, cue.phase.kind)
+            else -> {}
+        }
+    }
+
+    // ---- First-walk tips ----
+
+    /**
+     * After the real cue has been spoken, say the one-time tip (and show it on the walk screen).
+     * Waits for the speaker to be quiet, never delays or cuts the cue; once shown, it is saved as seen.
+     */
+    private fun maybeTip(tip: TourTip, line: Int, phase: com.tatav.iwt.workout.PhaseKind? = null) {
+        tipJob?.cancel()
+        tipJob = scope.launch {
+            val flags = try { withContext(Dispatchers.IO) { loadTourFlags(this@WorkoutNotificationService) } } catch (e: Exception) { return@launch }
+            val due = when (tip) {
+                TourTip.WALK_START -> TourLogic.walkStartTipDue(flags)
+                TourTip.PHASE_CHANGE -> phase != null && TourLogic.phaseTipDue(flags, phase)
+                else -> false
+            }
+            if (!due) return@launch
+            val speakIt = engine.voiceEnabled && !TourSession.muted
+            if (engine.voiceEnabled) waitUntilQuiet() else delay(1500)
+            if (engine.state.value.status != EngineStatus.RUNNING) return@launch
+            try { withContext(Dispatchers.IO) { markTourDone(this@WorkoutNotificationService, tip) } } catch (_: Exception) {}
+            val id = SystemClock.elapsedRealtime()
+            WalkTips.current.value = WalkTip(line, id)
+            if (!speakIt) { hideTipLater(id, TourLogic.walkTipHideAfterMs(null)); return@launch }
+            val tv = tourVoice ?: TourVoice(this@WorkoutNotificationService).also { tourVoice = it }
+            tv.speak(
+                walkVoice, line,
+                onStart = { ms -> hideTipLater(id, ms?.let { TourLogic.walkTipHideAfterMs(it) } ?: TIP_TTS_SAFETY_MS) },
+                onDone = { hideTipLater(id, TourLogic.WALK_TIP_LINGER_MS) },
+            )
+        }
+    }
+
+    /** Suspends until the walk's own cue voice has been silent for a moment (it may still be loading, so give it a head start). */
+    private suspend fun waitUntilQuiet() {
+        var total = 0
+        while (speaker?.isSpeaking != true && total < 2_500) { delay(100); total += 100 }
+        var quiet = 0
+        while (quiet < 500 && total < 14_000) {
+            if (speaker?.isSpeaking == true) quiet = 0 else quiet += 100
+            delay(100); total += 100
+        }
+    }
+
+    private fun hideTipLater(id: Long, afterMs: Long) {
+        tipHideJob?.cancel()
+        tipHideJob = scope.launch {
+            delay(afterMs)
+            if (WalkTips.current.value?.id == id) WalkTips.dismiss()
+        }
     }
 
     // ---- Wake lock ----
@@ -263,6 +335,8 @@ class WorkoutNotificationService : Service() {
         releaseWakeLock()
         speaker?.shutdown()
         speaker = null
+        tourVoice?.release(); tourVoice = null
+        WalkTips.dismiss()
         music?.release(); music = null
         finishingMusic?.release(); finishingMusic = null
         tones.release()
