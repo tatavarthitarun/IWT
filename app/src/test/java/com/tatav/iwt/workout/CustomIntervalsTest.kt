@@ -98,6 +98,12 @@ class IntervalPresetTest {
     }
 
     @Test
+    fun nearestFreeTotalPicksClosestAndTiesGoShorter() {
+        listOf(5 to 20, 18 to 20, 20 to 20, 25 to 20, 26 to 30, 30 to 30, 37 to 30, 38 to 45, 60 to 45)
+            .forEach { (from, to) -> assertEquals("from $from", to, IntervalPresets.nearestFreeTotal(from)) }
+    }
+
+    @Test
     fun snapTotalGoesToTenToSixtyInFives() {
         assertEquals(10, IntervalPresets.snapTotal(3))
         assertEquals(35, IntervalPresets.snapTotal(34))
@@ -154,7 +160,7 @@ class IntervalPresetTest {
         assertEquals(30, WalkSetup(35, 3, 3).forTier(isPro = false).durationMin)
         assertEquals(WalkSetup(2, 1, 1), WalkSetup(2, 3, 3).forTier(isPro = false, debugBuild = true))
         assertEquals(WalkSetup(2, 1, 1), WalkSetup(2, 4, 2).forTier(isPro = true, debugBuild = true))
-        assertEquals(30, WalkSetup(2, 3, 3).forTier(isPro = false, debugBuild = false).durationMin)
+        assertEquals(20, WalkSetup(2, 3, 3).forTier(isPro = false, debugBuild = false).durationMin)
     }
 
     @Test

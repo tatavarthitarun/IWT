@@ -40,8 +40,7 @@ data class WalkSetup(
             return copy(slowMin = IntervalPresets.TEST_PART, fastMin = IntervalPresets.TEST_PART)
         }
         if (!isPro) {
-            val ok = durationMin in IntervalPresets.QUICK_TOTALS || (debugBuild && durationMin == IntervalPresets.TEST_TOTAL)
-            return copy(durationMin = if (ok) durationMin else 30, slowMin = 3, fastMin = 3)
+            return copy(durationMin = IntervalPresets.nearestFreeTotal(durationMin), slowMin = 3, fastMin = 3)
         }
         return copy(
             durationMin = IntervalPresets.snapTotal(durationMin),
@@ -63,6 +62,10 @@ object IntervalPresets {
     const val TEST_TOTAL = 2
     const val TEST_PART = 1
     val QUICK_TOTALS = listOf(20, 30, 45)
+
+    /** Nearest free length (20, 30 or 45). A tie goes to the shorter one, so 25 gives 20. */
+    fun nearestFreeTotal(min: Int): Int =
+        QUICK_TOTALS.minWith(compareBy({ kotlin.math.abs(it - min) }, { it }))
 
     /** Nearest allowed session length: 10 to 60 in steps of 5. */
     fun snapTotal(min: Int): Int =

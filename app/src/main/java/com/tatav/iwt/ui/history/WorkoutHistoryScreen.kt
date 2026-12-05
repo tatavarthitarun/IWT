@@ -1,5 +1,6 @@
 package com.tatav.iwt.ui.history
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -538,6 +539,7 @@ fun shareWorkoutToSocialMedia(context: Context, session: WorkoutSession) {
             putExtra(Intent.EXTRA_STREAM, contentUri)
             putExtra(Intent.EXTRA_TEXT, "Just completed my IWT workout! 💪 #IWT #IntervalWalkingTraining #Fitness")
             type = "image/png"
+            clipData = ClipData.newUri(context.contentResolver, "IWT", contentUri) // gives the chooser preview access
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         

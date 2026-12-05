@@ -66,6 +66,33 @@ class ProLogicTest {
         assertEquals(IwtThemeName.SAKURA, themeAfterLapse(IwtThemeName.SAKURA, true, { it.isPro }, IwtThemeName.WASHI))
     }
 
+    // ---- Urushi grandfathering
+    private val W = IwtThemeName.WASHI
+    private val U = IwtThemeName.URUSHI
+
+    @Test fun darkModeWithoutStoredThemeGetsUrushiAndFlag() {
+        assertEquals(U to true, grandfatherUrushi(true, null, false, W))
+    }
+
+    @Test fun grandfatherLeavesOthersAlone() {
+        assertEquals(W to false, grandfatherUrushi(false, null, false, W))
+        assertEquals(W to false, grandfatherUrushi(null, null, false, W))
+        assertEquals(W to false, grandfatherUrushi(true, "washi", false, W))
+        assertEquals(W to true, grandfatherUrushi(true, null, true, W)) // already done: no second gift
+    }
+
+    @Test fun grandfatheredFreeUserKeepsUrushi() {
+        assertEquals(U, themeAfterLapse(U, false, { it.isPro }, W, keep = U))
+    }
+
+    @Test fun grandfatheredFreeUserStillLapsesOtherProThemes() {
+        assertEquals(W, themeAfterLapse(IwtThemeName.SAKURA, false, { it.isPro }, W, keep = U))
+    }
+
+    @Test fun notGrandfatheredUrushiLapses() {
+        assertEquals(W, themeAfterLapse(U, false, { it.isPro }, W, keep = null))
+    }
+
     // ---- icon switching decision
     @Test fun iconFollowsPro() {
         assertEquals(LauncherIcon.PRO, launcherIconFor(true))

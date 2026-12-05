@@ -169,6 +169,7 @@ import com.tatav.iwt.ui.k.OnboardingK
 import com.tatav.iwt.ads.AdBanner
 import com.tatav.iwt.billing.LauncherIconSwitcher
 import com.tatav.iwt.billing.ProPlan
+import com.tatav.iwt.billing.grandfatherUrushi
 import com.tatav.iwt.billing.themeAfterLapse
 import com.tatav.iwt.ui.k.LegalK
 import com.tatav.iwt.ui.k.LegalPage
@@ -221,6 +222,7 @@ private val INCLUDE_COOL_DOWN = booleanPreferencesKey("include_cool_down")
 private val VOICE_ENABLED = booleanPreferencesKey("voice_enabled")
 private val HAPTIC_ENABLED = booleanPreferencesKey("haptic_enabled")
 private val THEME_NAME = stringPreferencesKey("theme_name")
+private val URUSHI_GRANDFATHERED = booleanPreferencesKey("urushi_grandfathered") // old dark-mode users keep Urushi free
 private val SLOW_MIN = intPreferencesKey("slow_min")
 private val FAST_MIN = intPreferencesKey("fast_min")
 private val HALFWAY_CALL = booleanPreferencesKey("voice_halfway")
@@ -250,6 +252,10 @@ suspend fun setOnboardingComplete(context: Context) {
 
 suspend fun loadSettings(context: Context): AppSettings {
     val prefs = context.dataStore.data.first()
+    val (theme, grandfathered) = grandfatherUrushi(prefs[IS_DARK_MODE], prefs[THEME_NAME], prefs[URUSHI_GRANDFATHERED] == true, IwtThemeName.fromKey(prefs[THEME_NAME]))
+    if (grandfathered && prefs[URUSHI_GRANDFATHERED] != true) {
+        context.dataStore.edit { it[THEME_NAME] = theme.storageKey; it[URUSHI_GRANDFATHERED] = true }
+    }
     return AppSettings(
         workoutDuration = prefs[WORKOUT_DURATION] ?: 30,
         isDarkMode = prefs[IS_DARK_MODE], // This can be null (system default)
@@ -257,7 +263,8 @@ suspend fun loadSettings(context: Context): AppSettings {
         includeCoolDown = prefs[INCLUDE_COOL_DOWN] ?: false,
         voiceEnabled = prefs[VOICE_ENABLED] ?: true,
         hapticEnabled = prefs[HAPTIC_ENABLED] ?: true,
-        themeName = IwtThemeName.fromKey(prefs[THEME_NAME]),
+        themeName = theme,
+        urushiGrandfathered = grandfathered,
         slowMin = prefs[SLOW_MIN] ?: 3,
         fastMin = prefs[FAST_MIN] ?: 3,
         halfwayCall = prefs[HALFWAY_CALL] ?: true,
@@ -286,6 +293,7 @@ suspend fun saveSettings(context: Context, settings: AppSettings) {
         prefs[VOICE_ENABLED] = settings.voiceEnabled
         prefs[HAPTIC_ENABLED] = settings.hapticEnabled
         prefs[THEME_NAME] = settings.themeName.storageKey
+        prefs[URUSHI_GRANDFATHERED] = settings.urushiGrandfathered
         prefs[SLOW_MIN] = settings.slowMin
         prefs[FAST_MIN] = settings.fastMin
         prefs[HALFWAY_CALL] = settings.halfwayCall
@@ -367,8 +375,9 @@ open class IwtActivity : AppCompatActivity() {
                 }
             }
             // Pro lapsed while a Pro theme was chosen: go back to Washi.
-            LaunchedEffect(proReady, isPro, settings.themeName) {
-                if (proReady && themeAfterLapse(settings.themeName, isPro, { it.isPro }, IwtThemeName.WASHI) != settings.themeName) {
+            val keptTheme = IwtThemeName.URUSHI.takeIf { settings.urushiGrandfathered }
+            LaunchedEffect(proReady, isPro, settings.themeName, keptTheme) {
+                if (proReady && themeAfterLapse(settings.themeName, isPro, { it.isPro }, IwtThemeName.WASHI, keptTheme) != settings.themeName) {
                     viewModel.updateSettings(settings.copy(themeName = IwtThemeName.WASHI))
                 }
             }
@@ -377,7 +386,7 @@ open class IwtActivity : AppCompatActivity() {
                 if (proReady && !isPro) ads.gatherConsent(this@IwtActivity)
             }
             // Until Play has answered, keep showing the saved theme instead of flashing Washi.
-            val shownTheme = themeAfterLapse(settings.themeName, isPro || !proReady, { it.isPro }, IwtThemeName.WASHI)
+            val shownTheme = themeAfterLapse(settings.themeName, isPro || !proReady, { it.isPro }, IwtThemeName.WASHI, keptTheme)
 
             IWTTheme(themeName = shownTheme, darkTheme = isDarkMode) {
                 // Status/navigation bar icons follow the theme (Urushi is dark).
@@ -2165,6 +2174,8 @@ data class AppSettings(
     val hapticEnabled: Boolean = true,
     /** 3.1 design K theme. Stored in DataStore only (not in Room UserSettings). */
     val themeName: IwtThemeName = IwtThemeName.WASHI,
+    /** Old dark-mode user who was given Urushi once; Urushi never lapses for them. DataStore only. */
+    val urushiGrandfathered: Boolean = false,
     /** Minutes of each slow / fast phase. Anything but 3/3 is Pro ("own intervals"). DataStore only. */
     val slowMin: Int = 3,
     val fastMin: Int = 3,

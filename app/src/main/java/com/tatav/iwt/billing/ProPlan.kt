@@ -1,5 +1,7 @@
 package com.tatav.iwt.billing
 
+import com.tatav.iwt.ui.theme.IwtThemeName
+
 /** Product ids exactly as created in Play Console. */
 object ProIds {
     const val SUBSCRIPTION = "iwt_pro"
@@ -64,8 +66,16 @@ fun entitlementFrom(purchases: List<PurchaseInfo>, cachedSubPlan: ProPlan? = nul
 fun effectivePro(real: Boolean, pretend: Boolean): Boolean = real || pretend
 
 /** Pro lapsed: a Pro theme falls back to Washi. Free themes stay. */
-fun <T> themeAfterLapse(theme: T, isPro: Boolean, isProTheme: (T) -> Boolean, fallback: T): T =
-    if (!isPro && isProTheme(theme)) fallback else theme
+fun <T> themeAfterLapse(theme: T, isPro: Boolean, isProTheme: (T) -> Boolean, fallback: T, keep: T? = null): T =
+    if (!isPro && isProTheme(theme) && theme != keep) fallback else theme
+
+/**
+ * One-time gift for people who used dark mode in the old app (before themes): they get Urushi (dark) for free.
+ * Only when they had dark mode on and never stored a theme, and only once. Returns the theme and the "grandfathered" flag to store.
+ */
+fun grandfatherUrushi(isDarkMode: Boolean?, storedTheme: String?, alreadyGrandfathered: Boolean, current: IwtThemeName): Pair<IwtThemeName, Boolean> =
+    if (!alreadyGrandfathered && isDarkMode == true && storedTheme == null) IwtThemeName.URUSHI to true
+    else current to alreadyGrandfathered
 
 /** The two launcher entries (activity-aliases in the manifest). */
 enum class LauncherIcon { DEFAULT, PRO }
