@@ -418,4 +418,13 @@
         <item quantity="one">%1$d सैर · %2$d मिनट</item>
         <item quantity="other">%1$d सैर · %2$d मिनट</item>
     </plurals>
+    <!-- M5c: recorded voice clips -->
+    <string name="settings_walk_voice">सैर की आवाज़</string>
+    <string name="settings_walk_voice_puck">हारु</string>
+    <string name="settings_walk_voice_puck_sub">सूरज · शांत, गहरी आवाज़</string>
+    <string name="settings_walk_voice_sulafat">साकुरा</string>
+    <string name="settings_walk_voice_sulafat_sub">चेरी के फूल · आत्मीय, हल्की आवाज़</string>
+    <string name="settings_walk_voice_phone">फ़ोन की आवाज़</string>
+    <string name="settings_walk_voice_phone_sub">आपके फ़ोन का टेक्स्ट-टू-स्पीच</string>
+    <string name="settings_walk_voice_preview">%1$s की आवाज़ सुनें</string>
 </resources>

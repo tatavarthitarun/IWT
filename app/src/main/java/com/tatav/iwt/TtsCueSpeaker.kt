@@ -29,7 +29,7 @@ class TtsCueSpeaker(private val context: Context, private val appContext: Contex
     /** Strings for spoken cues: the language the voice can really speak (English when the voice is missing). */
     private var cueContext: Context = appContext
 
-    val isSpeaking: Boolean get() = tts?.isSpeaking == true
+    override val isSpeaking: Boolean get() = tts?.isSpeaking == true
 
     override fun onInit(status: Int) {
         val t = tts ?: return

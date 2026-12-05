@@ -62,7 +62,10 @@ import com.tatav.iwt.BuildConfig
 import com.tatav.iwt.R
 import com.tatav.iwt.billing.ProPlan
 import com.tatav.iwt.billing.manageSubscriptionUrl
+import com.tatav.iwt.ClipPreview
 import com.tatav.iwt.i18n.AppLanguage
+import com.tatav.iwt.workout.VoiceClips
+import com.tatav.iwt.workout.WalkVoice
 import com.tatav.iwt.ui.theme.IWTTheme
 import com.tatav.iwt.ui.theme.IwtCorners
 import com.tatav.iwt.ui.theme.IwtDimens
@@ -106,8 +109,16 @@ fun SettingsK(
         val engine = AppLanguage.probeVoice(context, AppLanguage.effective(context)) { voiceMissing = it.missing }
         onDispose { engine.shutdown() }
     }
+    val preview = remember { ClipPreview(context) }
+    DisposableEffect(Unit) { onDispose { preview.stop() } }
+    val clipLanguage = VoiceClips.languageFor(AppLanguage.effective(context).tag)
+    val previewable = remember(clipLanguage) {
+        WalkVoice.entries.filter { v -> preview.available(v, clipLanguage, PREVIEW_CLIP) }.toSet()
+    }
     SettingsKContent(
         language = language,
+        previewable = previewable,
+        onPreviewVoice = { preview.play(it, clipLanguage, PREVIEW_CLIP) },
         onLanguageChange = { language = it; AppLanguage.select(context, it) },
         voiceMissing = voiceMissing,
         onInstallVoice = { installVoice(context) },
@@ -156,6 +167,9 @@ fun SettingsKContent(
     language: AppLanguage = AppLanguage.SYSTEM,
     onLanguageChange: (AppLanguage) -> Unit = {},
     voiceMissing: Boolean = false,
+    /** Recorded voices that have a clip to preview in the current language. */
+    previewable: Set<WalkVoice> = emptySet(),
+    onPreviewVoice: (WalkVoice) -> Unit = {},
     onInstallVoice: () -> Unit = {},
     pro: SettingsProState = SettingsProState(),
     onOpenPaywall: () -> Unit = {},
@@ -196,8 +210,10 @@ fun SettingsKContent(
 
             Head(R.string.settings_head_cues)
             SwitchRow(R.string.settings_voice, R.string.settings_voice_sub, settings.voiceEnabled) { onSettingsChange(settings.copy(voiceEnabled = it)) }
-            if (voiceMissing) VoiceMissingNote(onInstallVoice)
             if (settings.voiceEnabled) {
+                WalkVoicePicker(settings.walkVoice, previewable, onPreviewVoice) { onSettingsChange(settings.copy(walkVoice = it)) }
+                // "Voice not installed" is about the phone's own voice only.
+                if (voiceMissing && settings.walkVoice == WalkVoice.PHONE) VoiceMissingNote(onInstallVoice)
                 SwitchRow(R.string.settings_halfway, R.string.settings_halfway_sub, settings.halfwayCall) { onSettingsChange(settings.copy(halfwayCall = it)) }
                 SwitchRow(R.string.settings_countdown, R.string.settings_countdown_sub, settings.finalCountdown) { onSettingsChange(settings.copy(finalCountdown = it)) }
                 SwitchRow(R.string.settings_encourage, R.string.settings_encourage_sub, settings.encouragement) { onSettingsChange(settings.copy(encouragement = it)) }
@@ -303,6 +319,67 @@ fun SettingsKContent(
                 ) { Text(stringResource(R.string.settings_cancel), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)) }
             },
         )
+    }
+}
+
+private const val PREVIEW_CLIP = "started_slow"
+
+/** "Walk voice": pick who speaks. Each recorded voice has a small play button to hear a sample. */
+@Composable
+private fun WalkVoicePicker(selected: WalkVoice, previewable: Set<WalkVoice>, onPreview: (WalkVoice) -> Unit, onSelect: (WalkVoice) -> Unit) {
+    val c = IwtTheme.colors
+    Text(
+        stringResource(R.string.settings_walk_voice),
+        style = TextStyle(fontFamily = IwtSans, fontSize = 16.sp, color = c.ink),
+        modifier = Modifier.padding(top = 10.dp, bottom = 2.dp).semantics { heading() },
+    )
+    WalkVoice.entries.forEach { option ->
+        val name = stringResource(when (option) {
+            WalkVoice.PUCK -> R.string.settings_walk_voice_puck
+            WalkVoice.SULAFAT -> R.string.settings_walk_voice_sulafat
+            WalkVoice.PHONE -> R.string.settings_walk_voice_phone
+        })
+        val sub = stringResource(when (option) {
+            WalkVoice.PUCK -> R.string.settings_walk_voice_puck_sub
+            WalkVoice.SULAFAT -> R.string.settings_walk_voice_sulafat_sub
+            WalkVoice.PHONE -> R.string.settings_walk_voice_phone_sub
+        })
+        Column {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    Modifier.weight(1f).heightIn(min = 56.dp)
+                        .selectable(selected = option == selected, role = Role.RadioButton, onClick = { onSelect(option) })
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    RadioButton(
+                        selected = option == selected,
+                        onClick = null,
+                        colors = RadioButtonDefaults.colors(selectedColor = c.red, unselectedColor = c.muted),
+                    )
+                    Column {
+                        Text(name, style = TextStyle(fontFamily = IwtSans, fontSize = 16.sp, color = c.ink))
+                        Text(sub, style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, lineHeight = 18.sp, color = c.muted), modifier = Modifier.padding(top = 2.dp))
+                    }
+                }
+                if (option in previewable) {
+                    val hear = stringResource(R.string.settings_walk_voice_preview, name)
+                    Box(
+                        Modifier.size(IwtDimens.minTouch).clip(IwtCorners.button)
+                            .border(1.dp, c.line2, IwtCorners.button)
+                            .clickable(role = Role.Button, onClickLabel = hear) { onPreview(option) }
+                            .semantics { contentDescription = hear },
+                        contentAlignment = Alignment.Center,
+                    ) { Text("▶", style = TextStyle(fontSize = 16.sp, color = c.ink), modifier = Modifier.clearAndSetSemantics { }) }
+                }
+            }
+            Hairline()
+        }
     }
 }
 

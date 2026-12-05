@@ -30,6 +30,8 @@ data class SpokenCue(val id: CueId, val number: Int? = null, val priority: CuePr
 
 /** The one door all spoken cues go through. Today: text-to-speech. Later: recorded clips. */
 interface CueSpeaker {
+    /** True while a cue is still being said (the service waits for it before it shuts down). */
+    val isSpeaking: Boolean get() = false
     fun speak(cue: SpokenCue)
     fun stop()
     fun shutdown()

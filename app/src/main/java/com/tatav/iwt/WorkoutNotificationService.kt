@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import com.tatav.iwt.i18n.AppLanguage
 import com.tatav.iwt.workout.Cue
 import com.tatav.iwt.workout.CueSpeaker
+import com.tatav.iwt.workout.WalkVoice
 import com.tatav.iwt.workout.toSpoken
 import com.tatav.iwt.workout.EngineState
 import com.tatav.iwt.workout.EngineStatus
@@ -25,6 +26,7 @@ import com.tatav.iwt.workout.PhaseKind
 import com.tatav.iwt.workout.WorkoutEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -52,7 +54,7 @@ class WorkoutNotificationService : Service() {
 
     private lateinit var haptics: HapticManager
     private val tones by lazy { AudioManager() }
-    /** All spoken cues go through this one door (text-to-speech today, recorded clips later). */
+    /** All spoken cues go through this one door (recorded clips or the phone's text-to-speech). */
     private var speaker: CueSpeaker? = null
     /** Strings for the notification: the app language. */
     private lateinit var uiContext: Context
@@ -91,7 +93,9 @@ class WorkoutNotificationService : Service() {
         val appLocale = if (language == AppLanguage.ENGLISH) Locale.US else Locale.forLanguageTag(language.tag)
         uiContext = AppLanguage.localizedContext(this, appLocale)
         createChannel()
-        speaker = TtsCueSpeaker(this, uiContext)
+        // One small DataStore read, once per walk: which voice the user picked.
+        val voice = try { runBlocking(Dispatchers.IO) { loadWalkVoice(this@WorkoutNotificationService) } } catch (e: Exception) { WalkVoice.DEFAULT }
+        speaker = if (voice.isRecorded) ClipCueSpeaker(this, uiContext, voice, language) else TtsCueSpeaker(this, uiContext)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -191,7 +195,7 @@ class WorkoutNotificationService : Service() {
         stopJob = scope.launch {
             delay(600)
             var waited = 0
-            while ((speaker as? TtsCueSpeaker)?.isSpeaking == true && waited < 8000) { delay(250); waited += 250 }
+            while (speaker?.isSpeaking == true && waited < 8000) { delay(250); waited += 250 }
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }

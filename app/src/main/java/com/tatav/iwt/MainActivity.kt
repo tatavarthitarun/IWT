@@ -126,6 +126,7 @@ import com.tatav.iwt.report.WeeklyReport
 import com.tatav.iwt.workout.IntervalPreset
 import com.tatav.iwt.workout.IntervalPresets
 import com.tatav.iwt.workout.WalkSetup
+import com.tatav.iwt.workout.WalkVoice
 import com.tatav.iwt.data.UserSettings
 import com.tatav.iwt.data.WorkoutDatabaseProvider
 import com.tatav.iwt.data.WorkoutHistoryRepository
@@ -206,6 +207,7 @@ private val FAST_MIN = intPreferencesKey("fast_min")
 private val HALFWAY_CALL = booleanPreferencesKey("voice_halfway")
 private val FINAL_COUNTDOWN = booleanPreferencesKey("voice_final_countdown")
 private val ENCOURAGEMENT = booleanPreferencesKey("voice_encouragement")
+private val WALK_VOICE = stringPreferencesKey("walk_voice")
 private val LAST_GATE_SHOWN = intPreferencesKey("last_gate_shown") // legacy: gates up to this number are done
 private val GATES_QUEUED = stringPreferencesKey("gates_queued")   // every gate ever earned and queued, e.g. "1,2"
 private val GATES_INITIALIZED = booleanPreferencesKey("gates_initialized") // gate system has looked at this device's history once
@@ -236,8 +238,13 @@ suspend fun loadSettings(context: Context): AppSettings {
         halfwayCall = prefs[HALFWAY_CALL] ?: true,
         finalCountdown = prefs[FINAL_COUNTDOWN] ?: true,
         encouragement = prefs[ENCOURAGEMENT] ?: true,
+        walkVoice = WalkVoice.fromKey(prefs[WALK_VOICE]),
     )
 }
+
+/** The picked walk voice (PUCK until the user changes it). Read by the walk service when a walk starts. */
+suspend fun loadWalkVoice(context: Context): WalkVoice =
+    WalkVoice.fromKey(context.dataStore.data.first()[WALK_VOICE])
 
 suspend fun saveSettings(context: Context, settings: AppSettings) {
     context.dataStore.edit { prefs ->
@@ -253,6 +260,7 @@ suspend fun saveSettings(context: Context, settings: AppSettings) {
         prefs[HALFWAY_CALL] = settings.halfwayCall
         prefs[FINAL_COUNTDOWN] = settings.finalCountdown
         prefs[ENCOURAGEMENT] = settings.encouragement
+        prefs[WALK_VOICE] = settings.walkVoice.storageKey
     }
 }
 
@@ -851,6 +859,7 @@ class WorkoutViewModel(
                             themeName = ds.themeName,
                             slowMin = ds.slowMin, fastMin = ds.fastMin,
                             halfwayCall = ds.halfwayCall, finalCountdown = ds.finalCountdown, encouragement = ds.encouragement,
+                            walkVoice = ds.walkVoice,
                         )
                         _settings.value = appSettings
                         Log.d("Settings", "Loaded settings from database: $appSettings")
@@ -2039,6 +2048,8 @@ data class AppSettings(
     val halfwayCall: Boolean = true,
     val finalCountdown: Boolean = true,
     val encouragement: Boolean = true,
+    /** Who speaks the cues: a recorded voice (free) or the phone's own. DataStore only. */
+    val walkVoice: WalkVoice = WalkVoice.DEFAULT,
 )
 
 @Composable

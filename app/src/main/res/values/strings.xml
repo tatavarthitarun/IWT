@@ -433,4 +433,13 @@
         <item quantity="one">%1$d walk · %2$d min</item>
         <item quantity="other">%1$d walks · %2$d min</item>
     </plurals>
+    <!-- M5c: recorded voice clips -->
+    <string name="settings_walk_voice">Walk voice</string>
+    <string name="settings_walk_voice_puck">Haru</string>
+    <string name="settings_walk_voice_puck_sub">Sun · calm, deeper voice</string>
+    <string name="settings_walk_voice_sulafat">Sakura</string>
+    <string name="settings_walk_voice_sulafat_sub">Cherry blossom · warm, lighter voice</string>
+    <string name="settings_walk_voice_phone">Phone voice</string>
+    <string name="settings_walk_voice_phone_sub">Your phone\'s text-to-speech</string>
+    <string name="settings_walk_voice_preview">Hear %1$s</string>
 </resources>

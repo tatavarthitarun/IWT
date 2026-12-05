@@ -411,4 +411,13 @@
     <plurals name="home_report_line">
         <item quantity="other">%1$d回 · %2$d分</item>
     </plurals>
+    <!-- M5c: recorded voice clips -->
+    <string name="settings_walk_voice">ウォークの音声</string>
+    <string name="settings_walk_voice_puck">陽（はる）</string>
+    <string name="settings_walk_voice_puck_sub">落ち着いた、低めの声</string>
+    <string name="settings_walk_voice_sulafat">桜（さくら）</string>
+    <string name="settings_walk_voice_sulafat_sub">あたたかい、やわらかい声</string>
+    <string name="settings_walk_voice_phone">スマホの音声</string>
+    <string name="settings_walk_voice_phone_sub">お使いのスマホの読み上げ機能</string>
+    <string name="settings_walk_voice_preview">%1$sの声を聞く</string>
 </resources>

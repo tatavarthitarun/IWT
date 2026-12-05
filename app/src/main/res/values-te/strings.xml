@@ -418,4 +418,13 @@
         <item quantity="one">%1$d నడక · %2$d నిమిషాలు</item>
         <item quantity="other">%1$d నడకలు · %2$d నిమిషాలు</item>
     </plurals>
+    <!-- M5c: recorded voice clips -->
+    <string name="settings_walk_voice">నడక వాయిస్</string>
+    <string name="settings_walk_voice_puck">హారు</string>
+    <string name="settings_walk_voice_puck_sub">సూర్యుడు · ప్రశాంతమైన, లోతైన స్వరం</string>
+    <string name="settings_walk_voice_sulafat">సకురా</string>
+    <string name="settings_walk_voice_sulafat_sub">చెర్రీ పువ్వు · ఆత్మీయమైన, తేలికైన స్వరం</string>
+    <string name="settings_walk_voice_phone">ఫోన్ వాయిస్</string>
+    <string name="settings_walk_voice_phone_sub">మీ ఫోన్ టెక్స్ట్-టు-స్పీచ్</string>
+    <string name="settings_walk_voice_preview">%1$s వాయిస్ వినండి</string>
 </resources>
