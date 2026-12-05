@@ -85,77 +85,7 @@ data class PlanCardState(
 /** What the Home weekly-report card shows. */
 data class WeeklyCardState(val weekStart: LocalDate, val walks: Int, val minutes: Int)
 
-/** A row on Home that opens something: title, small line, optional PRO tag, chevron. At least 56 dp tall. */
-@Composable
-fun HomeLinkRow(title: String, sub: String, showPro: Boolean, onClick: () -> Unit) {
-    val c = IwtTheme.colors
-    Column {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(role = Role.Button, onClick = onClick).padding(vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(title, style = TextStyle(fontFamily = IwtSans, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = c.ink))
-                    if (showPro) ProTag()
-                }
-                Text(sub, style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, lineHeight = 18.sp, color = c.muted), modifier = Modifier.padding(top = 2.dp))
-            }
-            Text("›", style = TextStyle(fontSize = 22.sp, color = c.muted), modifier = Modifier.clearAndSetSemantics { })
-        }
-        Hairline()
-    }
-}
-
-/** Pro: a row of chips to pick the walk shape quickly. The classic 3/3 first, then saved presets, then Edit. */
-@Composable
-fun PresetRow(setup: WalkSetup, presets: List<IntervalPreset>, onClassic: () -> Unit, onPreset: (IntervalPreset) -> Unit, onEdit: () -> Unit) {
-    val matched = presets.firstOrNull { setup.matches(it) }
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val classic = stringResource(R.string.home_preset_classic)
-        PresetChip(classic, "3 · 3", selected = matched == null && setup.isClassic, desc = stringResource(R.string.home_preset_desc, classic, 3, 3), onClick = onClassic)
-        presets.forEach { p ->
-            PresetChip(p.name, "${p.slowMin} · ${p.fastMin}", selected = p === matched, desc = stringResource(R.string.home_preset_desc, p.name, p.slowMin, p.fastMin), onClick = { onPreset(p) })
-        }
-        EditChip(stringResource(if (presets.isEmpty()) R.string.home_presets_new else R.string.home_presets_edit), onEdit)
-    }
-}
-
-@Composable
-private fun PresetChip(label: String, sub: String, selected: Boolean, desc: String, onClick: () -> Unit) {
-    val c = IwtTheme.colors
-    Box(
-        Modifier.heightIn(min = 52.dp).clip(IwtCorners.button)
-            .background(if (selected) c.selected else Color.Transparent)
-            .border(1.dp, if (selected) c.selected else c.line2, IwtCorners.button)
-            .semantics { contentDescription = desc }
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, maxLines = 1, style = TextStyle(fontFamily = IwtSans, fontSize = 15.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, color = if (selected) c.onSelected else c.ink))
-            Text(sub, style = TextStyle(fontFamily = IwtSans, fontSize = 12.sp, color = if (selected) c.onSelected else c.muted))
-        }
-    }
-}
-
-@Composable
-private fun EditChip(label: String, onClick: () -> Unit) {
-    val c = IwtTheme.colors
-    Box(
-        Modifier.heightIn(min = 52.dp).clip(IwtCorners.button).border(1.5.dp, c.ink, IwtCorners.button)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center,
-    ) { Text(label, maxLines = 1, style = TextStyle(fontFamily = IwtSans, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.ink)) }
-}
-
-/** Home plan card (Pro): this week's target, next walk length, and a calm note when the week or the plan is complete. */
+/** Home plan line (Pro, only while a plan is active): "Week 1 of 8 · 0 of 3 walks this week". One compact row, tap opens the plan. */
 @Composable
 fun PlanCard(state: PlanCardState, currentMinutes: Int, onOpen: () -> Unit, onUseLength: (Int) -> Unit) {
     val c = IwtTheme.colors
@@ -165,50 +95,34 @@ fun PlanCard(state: PlanCardState, currentMinutes: Int, onOpen: () -> Unit, onUs
         state.weekMet -> stringResource(R.string.home_plan_week_done)
         else -> stringResource(R.string.home_plan_walks, state.done, state.target)
     }
+    val line = if (state.finished) summary else stringResource(R.string.home_plan_week, state.week, state.totalWeeks) + " \u00b7 " + summary
     val desc = stringResource(R.string.home_plan_desc, name, state.week, state.totalWeeks, summary)
+    val next = state.nextMinutes
     Column {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 72.dp)
-                .semantics(mergeDescendants = true) { contentDescription = desc }
-                .clickable(role = Role.Button, onClick = onOpen).padding(vertical = 12.dp),
+            Modifier.fillMaxWidth().heightIn(min = IwtDimens.minTouch).padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (state.weekMet || state.finished) {
-                Seal(kanji = "完", size = 40.dp)
+            Row(
+                Modifier.weight(1f).heightIn(min = IwtDimens.minTouch)
+                    .semantics(mergeDescendants = true) { contentDescription = desc }
+                    .clickable(role = Role.Button, onClick = onOpen),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (state.weekMet || state.finished) Seal(kanji = "\u5b8c", size = 28.dp)
+                Text(line, style = TextStyle(fontFamily = IwtSans, fontSize = 14.sp, lineHeight = 19.sp, color = c.ink), modifier = Modifier.weight(1f))
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    stringResource(R.string.home_plan_head, name).uppercase(),
-                    style = TextStyle(fontFamily = IwtSans, fontSize = 12.sp, letterSpacing = iwtSpacing(1.5.sp), color = c.muted),
-                )
-                Text(
-                    if (state.finished) summary else stringResource(R.string.home_plan_week, state.week, state.totalWeeks),
-                    style = TextStyle(fontFamily = IwtSerif, fontWeight = FontWeight.Medium, fontSize = 18.sp, color = c.ink),
-                )
-                if (!state.finished) {
-                    Text(summary, style = TextStyle(fontFamily = IwtSans, fontSize = 15.sp, color = c.ink))
-                    if (!state.weekMet) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp).clearAndSetSemantics { }) {
-                            repeat(state.target) { i ->
-                                Box(Modifier.size(11.dp).background(if (i < state.done) c.red else Color.Transparent, CircleShape).border(1.dp, if (i < state.done) c.red else c.line2, CircleShape))
-                            }
-                        }
-                    }
-                    state.nextMinutes?.let {
-                        Text(stringResource(R.string.home_plan_next, it), style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, color = c.muted))
-                    }
-                }
+            if (next != null && next != currentMinutes) {
+                TextButton(
+                    onClick = { onUseLength(next) },
+                    modifier = Modifier.heightIn(min = IwtDimens.minTouch),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = c.red),
+                ) { Text(stringResource(R.string.home_plan_use, next), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)) }
             }
-            Text("›", style = TextStyle(fontSize = 22.sp, color = c.muted), modifier = Modifier.clearAndSetSemantics { })
-        }
-        val next = state.nextMinutes
-        if (next != null && next != currentMinutes) {
-            TextButton(
-                onClick = { onUseLength(next) },
-                modifier = Modifier.heightIn(min = IwtDimens.minTouch),
-                colors = ButtonDefaults.textButtonColors(contentColor = c.red),
-            ) { Text(stringResource(R.string.home_plan_use, next), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)) }
+            Text("\u203a", style = TextStyle(fontSize = 22.sp, color = c.muted), modifier = Modifier.clearAndSetSemantics { })
         }
         Hairline()
     }

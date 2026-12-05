@@ -203,9 +203,6 @@
     <string name="history_gate_earned">%1$s ద్వారం, దాటారు</string>
     <string name="history_gate_next">%1$s ద్వారం, తర్వాతిది</string>
     <string name="history_gate_locked">%1$s ద్వారం, ఇంకా లేదు</string>
-    <string name="history_seals_title">మీ ముద్రలు</string>
-    <string name="history_seal_a11y_earned">ముద్ర %1$s, %2$s న పొందారు</string>
-    <string name="history_seal_a11y_locked">ముద్ర %1$s, లాక్ అయి ఉంది</string>
     <string name="history_next_prefix">తర్వాతి ద్వారం:</string>
     <plurals name="history_more_days">
         <item quantity="one">వరుసగా మరో %1$d రోజు</item>
@@ -441,4 +438,18 @@
     <string name="settings_flute_shakuhachi">షకుహాచి (జపాన్ వెదురు వేణువు)</string>
     <string name="settings_flute_bansuri">వేణువు (భారతీయ వెదురు వేణువు)</string>
     <string name="settings_music_bamboo">వెదురు వేణువు</string>
+    <string name="notif_walk_in_progress">నడక కొనసాగుతోంది</string>
+    <string name="home_own_segment">సొంతం</string>
+    <string name="settings_sounds_title">శబ్దాలు</string>
+    <string name="settings_sounds_summary">వాయిస్ %1$s · నేపథ్యం %2$s · సంగీతం %3$s</string>
+    <string name="settings_on">ఆన్</string>
+    <string name="settings_off">ఆఫ్</string>
+    <string name="settings_pro_card_sub">ఉరుషి + సకురా థీమ్‌లు · ప్రణాళికలు · ప్రకటనలు లేవు</string>
+    <string name="settings_privacy_policy">గోప్యతా విధానం</string>
+    <string name="settings_terms">వినియోగ నిబంధనలు</string>
+    <string name="legal_note_privacy">ఈ విధానం ఇంగ్లీష్‌లో ఉంది.</string>
+    <string name="legal_note_terms">ఈ నిబంధనలు ఇంగ్లీష్‌లో ఉన్నాయి.</string>
+    <string name="pro_head_themes">ప్రో థీమ్‌లు</string>
+    <string name="pro_not_now">ఇప్పుడు కాదు</string>
+    <string name="report_locked_cta">మీ వారపు నివేదిక చూడండి</string>
 </resources>

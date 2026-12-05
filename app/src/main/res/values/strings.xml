@@ -216,9 +216,6 @@
     <string name="history_gate_earned">%1$s gate, crossed</string>
     <string name="history_gate_next">%1$s gate, next</string>
     <string name="history_gate_locked">%1$s gate, not yet</string>
-    <string name="history_seals_title">Your seals</string>
-    <string name="history_seal_a11y_earned">Seal %1$s, earned %2$s</string>
-    <string name="history_seal_a11y_locked">Seal %1$s, locked</string>
     <string name="history_next_prefix">Next gate:</string>
     <plurals name="history_more_days">
         <item quantity="one">%1$d more day in a row</item>
@@ -286,13 +283,13 @@
     <string name="pro_tagline">The classic walk stays free forever.</string>
     <string name="pro_head_get">What you get</string>
     <string name="pro_perk_no_ads">No ads</string>
-    <string name="pro_perk_themes">Urushi &amp; Sakura themes</string>
-    <string name="pro_perk_icon">Gold seal app icon</string>
+    <string name="pro_perk_themes">Pro themes (Urushi, Sakura)</string>
+    <string name="pro_perk_icon">Pro app icon</string>
     <string name="pro_plan_yearly">Yearly</string>
     <string name="pro_plan_monthly">Monthly</string>
     <string name="pro_plan_lifetime">Lifetime</string>
-    <string name="pro_plan_trial">%1$d days free</string>
-    <string name="pro_plan_per_month">About %1$s / month</string>
+    <string name="pro_plan_trial">%1$d-day free trial</string>
+    <string name="pro_plan_per_month">%1$s / month</string>
     <string name="pro_plan_pay_once">Pay once</string>
     <string name="pro_plan_save">SAVE %1$d%%</string>
     <string name="pro_cta_trial">Start %1$d-day free trial</string>
@@ -343,7 +340,7 @@
     <string name="settings_countdown_sub">Says “Ten seconds left”, then 3, 2, 1</string>
     <string name="settings_encourage">Encouragement</string>
     <string name="settings_encourage_sub">A kind word now and then</string>
-    <string name="pro_perk_intervals">Your own intervals &amp; presets</string>
+    <string name="pro_perk_intervals">Your own slow/fast times (custom intervals)</string>
     <string name="pro_perk_plans">Walking plans</string>
     <string name="pro_perk_report">Weekly report</string>
     <string name="home_preset_classic">Classic</string>
@@ -456,4 +453,60 @@
     <string name="settings_flute_shakuhachi">Shakuhachi (Japanese bamboo flute)</string>
     <string name="settings_flute_bansuri">Bansuri (Indian bamboo flute)</string>
     <string name="settings_music_bamboo">Bamboo flute</string>
+    <string name="notif_walk_in_progress">Walk in progress</string>
+    <string name="home_own_segment">Own</string>
+    <string name="settings_sounds_title">Sounds</string>
+    <string name="settings_sounds_summary">Voice %1$s · Ambient %2$s · Music %3$s</string>
+    <string name="settings_on">On</string>
+    <string name="settings_off">Off</string>
+    <string name="settings_pro_card_sub">Urushi + Sakura themes · plans · no ads</string>
+    <string name="settings_privacy_policy">Privacy policy</string>
+    <string name="settings_terms">Terms of use</string>
+    <string name="legal_note_privacy"></string>
+    <string name="legal_note_terms"></string>
+    <string name="pro_head_themes">PRO THEMES</string>
+    <string name="pro_not_now">Not now</string>
+    <string name="report_locked_cta">See your weekly report</string>
+
+    <!-- Legal pages (Privacy policy, Terms of use): English only, on purpose. -->
+    <string name="legal_contact_email" translatable="false">tatavarthitarun@gmail.com</string>
+    <string name="legal_updated" translatable="false">Last updated 6 December 2026</string>
+    <string name="legal_h_contact" translatable="false">Contact</string>
+    <string name="legal_b_contact" translatable="false">Questions, or a request about your information or these terms? Write to %1$s.</string>
+    <string name="legal_p_h_intro" translatable="false">About IWT</string>
+    <string name="legal_p_b_intro" translatable="false">IWT (Interval Walking Training) is a walking timer made by one independent developer in India. This page explains in plain words what the app does with information. In short: your walks stay on your phone, there is no account, and we do not sell your data.</string>
+    <string name="legal_p_h_phone" translatable="false">What stays on your phone</string>
+    <string name="legal_p_b_phone" translatable="false">Your walk history, settings, walking plans, saved interval presets and weekly reports are stored only on your phone, in the app\'s own database and settings storage. There is no account or sign-in. We do not run servers that receive this information, so we cannot see your walks. We do not sell your data.</string>
+    <string name="legal_p_h_backup" translatable="false">Phone backup</string>
+    <string name="legal_p_b_backup" translatable="false">IWT allows Android\'s backup. If Google backup is switched on in your phone\'s settings, the app\'s data on your phone (such as your walk history and settings) may be included in your Google backup and restored when you set up a new phone. That copy is kept by Google under your Google account and Google\'s terms, not by us. You can turn backup off in your phone\'s settings. Clearing the app\'s storage or uninstalling the app deletes the data on your phone.</string>
+    <string name="legal_p_h_firebase" translatable="false">Crash reports and usage statistics</string>
+    <string name="legal_p_b_firebase" translatable="false">IWT uses two services from Google. Firebase Crashlytics sends a crash report when the app crashes: your device model, Android version, app version and technical details of the crash (a stack trace). Google Analytics for Firebase collects anonymous usage events, such as which screens are opened, together with an app-instance ID, a random number that identifies this installation and not you. We use these only to find and fix problems and to see how the app is used. Google processes this data under its own privacy policy (policies.google.com/privacy).</string>
+    <string name="legal_p_h_ads" translatable="false">Ads</string>
+    <string name="legal_p_b_ads" translatable="false">The free version of IWT shows ads from Google AdMob. To show ads, Google may use your phone\'s advertising ID and other data, as described in Google\'s policies. Where the law requires it (for example in the European Economic Area, the UK and some US states), IWT first asks for your choice with Google\'s consent message (the User Messaging Platform). You can review or change that choice at any time in Settings, under Privacy choices (shown when it applies to you). You can also reset or delete your advertising ID, or limit ad personalisation, in your Android settings. IWT Pro has no ads and does not load them.</string>
+    <string name="legal_p_h_purchases" translatable="false">Purchases</string>
+    <string name="legal_p_b_purchases" translatable="false">IWT Pro is bought through Google Play Billing, and Google handles your payment. We only receive whether a purchase or subscription is active and which plan it is. We never see or store your card or other payment details.</string>
+    <string name="legal_p_h_sound" translatable="false">Voice, sound and notifications</string>
+    <string name="legal_p_b_sound" translatable="false">Voice cues are pre-recorded audio files inside the app, or your phone\'s own text-to-speech voice if you choose it. Nothing is recorded from your microphone, and IWT does not ask for the microphone or your location. IWT shows a notification only while a walk is in progress, so the timer keeps working with the screen off. It does not send reminders or marketing notifications.</string>
+    <string name="legal_p_h_children" translatable="false">Children</string>
+    <string name="legal_p_b_children" translatable="false">IWT is not directed at children under 13, and we do not knowingly collect personal information from children.</string>
+    <string name="legal_p_h_choices" translatable="false">Your choices</string>
+    <string name="legal_p_b_choices" translatable="false">You can delete your walk data by clearing the app\'s storage in your phone\'s settings or by uninstalling the app. You can change ad choices in Settings, turn off backup in your phone\'s settings, and reset your advertising ID in your Android settings.</string>
+    <string name="legal_p_h_changes" translatable="false">Changes to this policy</string>
+    <string name="legal_p_b_changes" translatable="false">If this policy changes, the new version will appear here with a new date at the top. If a change matters a lot, we will say so in the app.</string>
+    <string name="legal_t_h_using" translatable="false">Using IWT</string>
+    <string name="legal_t_b_using" translatable="false">By installing or using IWT you agree to these terms. If you do not agree, please do not use the app. IWT is provided by one independent developer in India.</string>
+    <string name="legal_t_h_medical" translatable="false">Not medical advice</string>
+    <string name="legal_t_b_medical" translatable="false">IWT is a general wellness app. It is not medical advice and it does not replace a doctor. Talk to a doctor before you start any exercise, especially if you have a health condition, are pregnant or are recovering from an injury. Stop and get help if you feel pain, dizziness, chest discomfort or unusual breathlessness.</string>
+    <string name="legal_t_h_safety" translatable="false">Walk safely</string>
+    <string name="legal_t_b_safety" translatable="false">Stay aware of traffic, uneven ground and the people around you. Use the sound and vibration cues instead of looking at the screen while you walk, and choose safe places. You are responsible for your own safety.</string>
+    <string name="legal_t_h_pro" translatable="false">IWT Pro, subscriptions and refunds</string>
+    <string name="legal_t_b_pro" translatable="false">IWT Pro is optional. It is sold through Google Play as a yearly or monthly subscription, or as a one-time lifetime purchase. Payments, free trials, renewals, cancellations and refunds are handled by Google Play under Google Play\'s terms. A free trial turns into a paid subscription unless you cancel before it ends. You can cancel any time in the Play Store, under Payments and subscriptions. We cannot cancel or refund on Google\'s behalf. Pro features and prices may change over time. The classic walk stays free.</string>
+    <string name="legal_t_h_asis" translatable="false">No promises</string>
+    <string name="legal_t_b_asis" translatable="false">IWT is provided \"as is\", without any promise that it will always work, be free of errors or be available. Timers, sounds and notifications can be affected by your phone\'s battery settings or by other apps. As far as the law allows, the developer is not responsible for any loss or injury that comes from using the app.</string>
+    <string name="legal_t_h_ownership" translatable="false">Ownership and use</string>
+    <string name="legal_t_b_ownership" translatable="false">The app, its design, sounds and voice recordings belong to the developer or are used with permission. You may use the app for yourself. Please do not copy, resell or take the app apart.</string>
+    <string name="legal_t_h_changes" translatable="false">Changes to these terms</string>
+    <string name="legal_t_b_changes" translatable="false">We may update these terms. The new version will appear here with a new date at the top. If you keep using IWT after a change, the new terms apply.</string>
+    <string name="legal_t_h_law" translatable="false">Governing law</string>
+    <string name="legal_t_b_law" translatable="false">These terms follow the laws of India, and any dispute belongs to the courts of India.</string>
 </resources>

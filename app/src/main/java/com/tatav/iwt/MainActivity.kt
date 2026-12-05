@@ -163,7 +163,10 @@ import com.tatav.iwt.ads.AdBanner
 import com.tatav.iwt.billing.LauncherIconSwitcher
 import com.tatav.iwt.billing.ProPlan
 import com.tatav.iwt.billing.themeAfterLapse
+import com.tatav.iwt.ui.k.LegalK
+import com.tatav.iwt.ui.k.LegalPage
 import com.tatav.iwt.ui.k.PaywallK
+import com.tatav.iwt.ui.k.SoundsK
 import com.tatav.iwt.ui.k.PlansK
 import com.tatav.iwt.ui.k.PresetsK
 import com.tatav.iwt.ui.k.SettingsProState
@@ -472,7 +475,28 @@ open class IwtActivity : AppCompatActivity() {
                                 onOpenPaywall = { navController.navigate("paywall") },
                                 onPretendProChange = pro::setPretendPro,
                                 onPrivacyOptions = { ads.showPrivacyOptions(this@IwtActivity) },
+                                onOpenSounds = { navController.navigate("sounds") },
+                                onOpenPlans = { navController.navigate("plans") },
+                                onOpenPrivacy = { navController.navigate("privacy") },
+                                onOpenTerms = { navController.navigate("terms") },
                             )
+                        }
+                        composable("sounds") {
+                            LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("sounds") }
+                            val settingsState by viewModel.settings.collectAsState()
+                            SoundsK(
+                                settings = settingsState,
+                                onSettingsChange = viewModel::updateSettings,
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable("privacy") {
+                            LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("privacy") }
+                            LegalK(LegalPage.PRIVACY, onBack = { navController.popBackStack() })
+                        }
+                        composable("terms") {
+                            LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("terms") }
+                            LegalK(LegalPage.TERMS, onBack = { navController.popBackStack() })
                         }
                         composable("presets") {
                             LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("presets") }

@@ -105,28 +105,16 @@ fun SettingsK(
     onOpenPaywall: () -> Unit = {},
     onPretendProChange: (Boolean) -> Unit = {},
     onPrivacyOptions: () -> Unit = {},
+    onOpenSounds: () -> Unit = {},
+    onOpenPlans: () -> Unit = {},
+    onOpenPrivacy: () -> Unit = {},
+    onOpenTerms: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var language by remember { mutableStateOf(AppLanguage.selected()) }
-    var voiceMissing by remember { mutableStateOf(false) }
-    // Ask the phone's voice engine if it can speak the app language (result is also logged, tag IwtTts).
-    DisposableEffect(language) {
-        val engine = AppLanguage.probeVoice(context, AppLanguage.effective(context)) { voiceMissing = it.missing }
-        onDispose { engine.shutdown() }
-    }
-    val preview = remember { ClipPreview(context) }
-    DisposableEffect(Unit) { onDispose { preview.stop() } }
-    val clipLanguage = VoiceClips.languageFor(AppLanguage.effective(context).tag)
-    val previewable = remember(clipLanguage) {
-        WalkVoice.entries.filter { v -> preview.available(v, clipLanguage, PREVIEW_CLIP) }.toSet()
-    }
     SettingsKContent(
         language = language,
-        previewable = previewable,
-        onPreviewVoice = { preview.play(it, clipLanguage, PREVIEW_CLIP) },
         onLanguageChange = { language = it; AppLanguage.select(context, it) },
-        voiceMissing = voiceMissing,
-        onInstallVoice = { installVoice(context) },
         settings = settings,
         versionName = BuildConfig.VERSION_NAME,
         showDeveloper = BuildConfig.DEBUG,
@@ -149,15 +137,11 @@ fun SettingsK(
         },
         onPretendProChange = onPretendProChange,
         onPrivacyOptions = onPrivacyOptions,
+        onOpenSounds = onOpenSounds,
+        onOpenPlans = onOpenPlans,
+        onOpenPrivacy = onOpenPrivacy,
+        onOpenTerms = onOpenTerms,
     )
-}
-
-/** Opens the phone's "install voice data" screen. Not every phone has one, so failure is silent. */
-private fun installVoice(context: Context) {
-    try {
-        context.startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: Exception) {
-    }
 }
 
 @Composable
@@ -171,16 +155,15 @@ fun SettingsKContent(
     onTestCrash: () -> Unit,
     language: AppLanguage = AppLanguage.SYSTEM,
     onLanguageChange: (AppLanguage) -> Unit = {},
-    voiceMissing: Boolean = false,
-    /** Recorded voices that have a clip to preview in the current language. */
-    previewable: Set<WalkVoice> = emptySet(),
-    onPreviewVoice: (WalkVoice) -> Unit = {},
-    onInstallVoice: () -> Unit = {},
     pro: SettingsProState = SettingsProState(),
     onOpenPaywall: () -> Unit = {},
     onManageSubscription: () -> Unit = {},
     onPretendProChange: (Boolean) -> Unit = {},
     onPrivacyOptions: () -> Unit = {},
+    onOpenSounds: () -> Unit = {},
+    onOpenPlans: () -> Unit = {},
+    onOpenPrivacy: () -> Unit = {},
+    onOpenTerms: () -> Unit = {},
 ) {
     val c = IwtTheme.colors
     var languageDialog by remember { mutableStateOf(false) }
@@ -199,57 +182,8 @@ fun SettingsKContent(
             )
         }
         Column(Modifier.padding(horizontal = IwtDimens.screenPadding)) {
-            Head(R.string.settings_head_walk)
-            Row(Modifier.fillMaxWidth().padding(top = 13.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.settings_session_length), style = TextStyle(fontFamily = IwtSans, fontSize = 16.sp, color = c.ink))
-                Text(
-                    stringResource(R.string.settings_session_minutes, settings.workoutDuration),
-                    style = TextStyle(fontFamily = IwtSerif, fontSize = 18.sp, color = c.ink),
-                )
-            }
-            Text(stringResource(R.string.settings_session_recommended), style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, color = c.muted), modifier = Modifier.padding(top = 2.dp, bottom = 10.dp))
-            DurationPicker(settings.workoutDuration) { onSettingsChange(settings.copy(workoutDuration = it)) }
-            Spacer(Modifier.height(4.dp))
-            SwitchRow(R.string.settings_warm_up, R.string.settings_warm_up_sub, settings.includeWarmUp) { onSettingsChange(settings.copy(includeWarmUp = it)) }
-            SwitchRow(R.string.settings_cool_down, R.string.settings_cool_down_sub, settings.includeCoolDown) { onSettingsChange(settings.copy(includeCoolDown = it)) }
-
-            Head(R.string.settings_head_cues)
-            SwitchRow(R.string.settings_voice, R.string.settings_voice_sub, settings.voiceEnabled) { onSettingsChange(settings.copy(voiceEnabled = it)) }
-            if (settings.voiceEnabled) {
-                WalkVoicePicker(settings.walkVoice, previewable, onPreviewVoice) { onSettingsChange(settings.copy(walkVoice = it)) }
-                // "Voice not installed" is about the phone's own voice only.
-                if (voiceMissing && settings.walkVoice == WalkVoice.PHONE) VoiceMissingNote(onInstallVoice)
-                SwitchRow(R.string.settings_halfway, R.string.settings_halfway_sub, settings.halfwayCall) { onSettingsChange(settings.copy(halfwayCall = it)) }
-                SwitchRow(R.string.settings_countdown, R.string.settings_countdown_sub, settings.finalCountdown) { onSettingsChange(settings.copy(finalCountdown = it)) }
-                SwitchRow(R.string.settings_encourage, R.string.settings_encourage_sub, settings.encouragement) { onSettingsChange(settings.copy(encouragement = it)) }
-            }
-            SwitchRow(R.string.settings_vibration, R.string.settings_vibration_sub, settings.hapticEnabled) { onSettingsChange(settings.copy(hapticEnabled = it)) }
-
-            Head(R.string.settings_head_sounds)
-            Text(stringResource(R.string.settings_sounds_note), style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, lineHeight = 18.sp, color = c.muted), modifier = Modifier.padding(top = 4.dp))
-            SwitchRow(R.string.settings_ambient, R.string.settings_ambient_sub, settings.ambientEnabled) { onSettingsChange(settings.copy(ambientEnabled = it)) }
-            if (settings.ambientEnabled) {
-                SoundChoiceRows(
-                    title = R.string.settings_ambient_choice,
-                    options = AmbientChoice.entries.map { stringResource(if (it == AmbientChoice.SHAKUHACHI) R.string.settings_flute_shakuhachi else R.string.settings_flute_bansuri) },
-                    selected = AmbientChoice.entries.indexOf(settings.ambientChoice),
-                    onSelect = { onSettingsChange(settings.copy(ambientChoice = AmbientChoice.entries[it])) },
-                )
-                VolumeRow(R.string.settings_ambient_volume, settings.ambientVolume, onLive = { AmbientPlayer.previewVolume(it) }) { onSettingsChange(settings.copy(ambientVolume = it)) }
-            }
-            SwitchRow(R.string.settings_music, R.string.settings_music_sub, settings.musicEnabled) { onSettingsChange(settings.copy(musicEnabled = it)) }
-            if (settings.musicEnabled) {
-                SoundChoiceRows(
-                    title = R.string.settings_music_choice,
-                    options = MusicChoice.entries.map { stringResource(if (it == MusicChoice.BAMBOO) R.string.settings_music_bamboo else R.string.settings_flute_bansuri) },
-                    selected = MusicChoice.entries.indexOf(settings.musicChoice),
-                    onSelect = { onSettingsChange(settings.copy(musicChoice = MusicChoice.entries[it])) },
-                )
-                VolumeRow(R.string.settings_music_volume, settings.musicVolume) { onSettingsChange(settings.copy(musicVolume = it)) }
-            }
-
-            Head(R.string.settings_pro_row)
             if (pro.isPro) {
+                Head(R.string.settings_pro_row, top = 14.dp)
                 InfoRow(
                     stringResource(R.string.settings_pro_row),
                     null,
@@ -264,10 +198,10 @@ fun SettingsKContent(
                     InfoRow(stringResource(R.string.settings_pro_manage), stringResource(R.string.settings_pro_manage_sub), null, onClick = onManageSubscription, chevron = true)
                 }
             } else {
-                InfoRow(stringResource(R.string.settings_pro_get), stringResource(R.string.settings_pro_get_sub), null, onClick = onOpenPaywall, chevron = true)
+                ProCard(onOpenPaywall)
             }
 
-            Head(R.string.settings_head_look)
+            Head(R.string.settings_language)
             InfoRow(
                 stringResource(R.string.settings_language),
                 null,
@@ -275,6 +209,47 @@ fun SettingsKContent(
                 onClick = { languageDialog = true },
                 chevron = true,
             )
+
+            Head(R.string.settings_head_cues)
+            val on = stringResource(R.string.settings_on)
+            val off = stringResource(R.string.settings_off)
+            val voiceName = if (!settings.voiceEnabled) off else stringResource(when (settings.walkVoice) {
+                WalkVoice.PUCK -> R.string.settings_walk_voice_puck
+                WalkVoice.SULAFAT -> R.string.settings_walk_voice_sulafat
+                WalkVoice.PHONE -> R.string.settings_walk_voice_phone
+            })
+            InfoRow(
+                stringResource(R.string.settings_sounds_title),
+                stringResource(R.string.settings_sounds_summary, voiceName, if (settings.ambientEnabled) on else off, if (settings.musicEnabled) on else off),
+                null,
+                onClick = onOpenSounds,
+                chevron = true,
+            )
+            SwitchRow(R.string.settings_vibration, R.string.settings_vibration_sub, settings.hapticEnabled) { onSettingsChange(settings.copy(hapticEnabled = it)) }
+
+            Head(R.string.settings_head_walk)
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.settings_session_length), style = TextStyle(fontFamily = IwtSans, fontSize = 16.sp, color = c.ink))
+                Text(
+                    stringResource(R.string.settings_session_minutes, settings.workoutDuration),
+                    style = TextStyle(fontFamily = IwtSerif, fontSize = 18.sp, color = c.ink),
+                )
+            }
+            Text(stringResource(R.string.settings_session_recommended), style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, color = c.muted), modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
+            DurationPicker(settings.workoutDuration, onSelect = { onSettingsChange(settings.copy(workoutDuration = it)) })
+            Spacer(Modifier.height(4.dp))
+            SwitchRow(R.string.settings_warm_up, R.string.settings_warm_up_sub, settings.includeWarmUp) { onSettingsChange(settings.copy(includeWarmUp = it)) }
+            SwitchRow(R.string.settings_cool_down, R.string.settings_cool_down_sub, settings.includeCoolDown) { onSettingsChange(settings.copy(includeCoolDown = it)) }
+            InfoRow(
+                stringResource(R.string.home_plans_title),
+                stringResource(R.string.home_plans_sub),
+                null,
+                onClick = if (pro.isPro) onOpenPlans else onOpenPaywall,
+                chevron = pro.isPro,
+                proTag = !pro.isPro,
+            )
+
+            Head(R.string.settings_head_look)
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 IwtThemeName.entries.forEach { name ->
                     ThemeTile(name, selected = settings.themeName == name, modifier = Modifier.weight(1f)) {
@@ -287,12 +262,13 @@ fun SettingsKContent(
             }
 
             Head(R.string.settings_head_about)
-            InfoRow(stringResource(R.string.settings_version), null, versionName)
-            InfoRow(stringResource(R.string.settings_privacy), stringResource(R.string.settings_privacy_sub), null)
+            InfoRow(stringResource(R.string.settings_privacy_policy), null, null, onClick = onOpenPrivacy, chevron = true)
+            InfoRow(stringResource(R.string.settings_terms), null, null, onClick = onOpenTerms, chevron = true)
             if (pro.privacyOptions) {
                 InfoRow(stringResource(R.string.settings_privacy_choices), stringResource(R.string.settings_privacy_choices_sub), null, onClick = onPrivacyOptions, chevron = true)
             }
             InfoRow(stringResource(R.string.settings_rate), stringResource(R.string.settings_rate_sub), null, onClick = onRate, chevron = true)
+            InfoRow(stringResource(R.string.settings_version), null, versionName)
 
             if (showDeveloper) {
                 Head(R.string.settings_dev_title)
@@ -350,140 +326,12 @@ fun SettingsKContent(
     }
 }
 
-private const val PREVIEW_CLIP = "started_slow"
-
-/** "Walk voice": pick who speaks. Each recorded voice has a small play button to hear a sample. */
 @Composable
-private fun WalkVoicePicker(selected: WalkVoice, previewable: Set<WalkVoice>, onPreview: (WalkVoice) -> Unit, onSelect: (WalkVoice) -> Unit) {
-    val c = IwtTheme.colors
+internal fun Head(res: Int, top: androidx.compose.ui.unit.Dp = 22.dp) {
     Text(
-        stringResource(R.string.settings_walk_voice),
-        style = TextStyle(fontFamily = IwtSans, fontSize = 16.sp, color = c.ink),
-        modifier = Modifier.padding(top = 10.dp, bottom = 2.dp).semantics { heading() },
-    )
-    WalkVoice.entries.forEach { option ->
-        val name = stringResource(when (option) {
-            WalkVoice.PUCK -> R.string.settings_walk_voice_puck
-            WalkVoice.SULAFAT -> R.string.settings_walk_voice_sulafat
-            WalkVoice.PHONE -> R.string.settings_walk_voice_phone
-        })
-        val sub = stringResource(when (option) {
-            WalkVoice.PUCK -> R.string.settings_walk_voice_puck_sub
-            WalkVoice.SULAFAT -> R.string.settings_walk_voice_sulafat_sub
-            WalkVoice.PHONE -> R.string.settings_walk_voice_phone_sub
-        })
-        Column {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Row(
-                    Modifier.weight(1f).heightIn(min = 56.dp)
-                        .selectable(selected = option == selected, role = Role.RadioButton, onClick = { onSelect(option) })
-                        .padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    RadioButton(
-                        selected = option == selected,
-                        onClick = null,
-                        colors = RadioButtonDefaults.colors(selectedColor = c.red, unselectedColor = c.muted),
-                    )
-                    Column {
-                        Text(name, style = TextStyle(fontFamily = IwtSans, fontSize = 16.sp, color = c.ink))
-                        Text(sub, style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, lineHeight = 18.sp, color = c.muted), modifier = Modifier.padding(top = 2.dp))
-                    }
-                }
-                if (option in previewable) {
-                    val hear = stringResource(R.string.settings_walk_voice_preview, name)
-                    Box(
-                        Modifier.size(IwtDimens.minTouch).clip(IwtCorners.button)
-                            .border(1.dp, c.line2, IwtCorners.button)
-                            .clickable(role = Role.Button, onClickLabel = hear) { onPreview(option) }
-                            .semantics { contentDescription = hear },
-                        contentAlignment = Alignment.Center,
-                    ) { Text("▶", style = TextStyle(fontSize = 16.sp, color = c.ink), modifier = Modifier.clearAndSetSemantics { }) }
-                }
-            }
-            Hairline()
-        }
-    }
-}
-
-/** Radio list for a sound choice (same look as the walk-voice picker, without the preview button). */
-@Composable
-private fun SoundChoiceRows(title: Int, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    val c = IwtTheme.colors
-    Text(
-        stringResource(title),
-        style = TextStyle(fontFamily = IwtSans, fontSize = 16.sp, color = c.ink),
-        modifier = Modifier.padding(top = 10.dp, bottom = 2.dp).semantics { heading() },
-    )
-    options.forEachIndexed { i, name ->
-        Column {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                    .selectable(selected = i == selected, role = Role.RadioButton, onClick = { onSelect(i) })
-                    .padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                RadioButton(
-                    selected = i == selected,
-                    onClick = null,
-                    colors = RadioButtonDefaults.colors(selectedColor = c.red, unselectedColor = c.muted),
-                )
-                Text(name, style = TextStyle(fontFamily = IwtSans, fontSize = 16.sp, color = c.ink))
-            }
-            Hairline()
-        }
-    }
-}
-
-/** Volume slider row. [onLive] follows the finger; the value is saved when the finger lifts. */
-@Composable
-private fun VolumeRow(label: Int, value: Float, onLive: (Float) -> Unit = {}, onCommit: (Float) -> Unit) {
-    val c = IwtTheme.colors
-    var local by remember(value) { mutableStateOf(value) }
-    val title = stringResource(label)
-    Column {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, style = TextStyle(fontFamily = IwtSans, fontSize = 16.sp, color = c.ink), modifier = Modifier.weight(0.45f))
-            Slider(
-                value = local,
-                onValueChange = { local = it; onLive(it) },
-                onValueChangeFinished = { onCommit(local) },
-                modifier = Modifier.weight(0.55f).semantics { contentDescription = title },
-                colors = SliderDefaults.colors(thumbColor = c.red, activeTrackColor = c.red, inactiveTrackColor = c.line2),
-            )
-        }
-        Hairline()
-    }
-}
-
-/** Shown under the Voice row when the phone has no voice for the app language. */
-@Composable
-private fun VoiceMissingNote(onInstall: () -> Unit) {
-    val c = IwtTheme.colors
-    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-        Text(stringResource(R.string.settings_voice_missing), style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, lineHeight = 18.sp, color = c.muted))
-        TextButton(
-            onClick = onInstall,
-            modifier = Modifier.heightIn(min = IwtDimens.minTouch),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp),
-            colors = ButtonDefaults.textButtonColors(contentColor = c.red),
-        ) { Text(stringResource(R.string.settings_voice_install), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)) }
-        Hairline()
-    }
-}
-
-@Composable
-private fun Head(res: Int) {
-    Text(
-        stringResource(res),
+        stringResource(res).uppercase(),
         style = TextStyle(fontFamily = IwtSans, fontSize = 12.sp, letterSpacing = iwtSpacing(2.sp), color = IwtTheme.colors.muted),
-        modifier = Modifier.padding(top = 22.dp).semantics { heading() },
+        modifier = Modifier.padding(top = top).semantics { heading() },
     )
 }
 
@@ -518,7 +366,7 @@ internal fun SwitchRow(label: Int, sub: Int, checked: Boolean, onChange: (Boolea
 }
 
 @Composable
-private fun InfoRow(label: String, sub: String?, value: String?, onClick: (() -> Unit)? = null, chevron: Boolean = false) {
+internal fun InfoRow(label: String, sub: String?, value: String?, onClick: (() -> Unit)? = null, chevron: Boolean = false, proTag: Boolean = false) {
     val c = IwtTheme.colors
     val click = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
     Column {
@@ -531,10 +379,35 @@ private fun InfoRow(label: String, sub: String?, value: String?, onClick: (() ->
                 Text(label, style = TextStyle(fontFamily = IwtSans, fontSize = 16.sp, color = c.ink))
                 if (sub != null) Text(sub, style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, lineHeight = 18.sp, color = c.muted), modifier = Modifier.padding(top = 2.dp))
             }
+            if (proTag) ProTag()
             if (value != null) Text(value, style = TextStyle(fontFamily = IwtSans, fontSize = 15.sp, color = c.muted))
             if (chevron) Text("›", style = TextStyle(fontSize = 22.sp, color = c.muted), modifier = Modifier.clearAndSetSemantics { })
         }
         Hairline()
+    }
+}
+
+/** Free users: the dark IWT Pro card from the mockup, one tap to the paywall. */
+@Composable
+private fun ProCard(onClick: () -> Unit) {
+    val gold = IwtPalettes.of(IwtThemeName.URUSHI).gold
+    val bg = IwtPalettes.of(IwtThemeName.URUSHI).background
+    val ink = IwtPalettes.of(IwtThemeName.URUSHI).ink
+    val muted = IwtPalettes.of(IwtThemeName.URUSHI).muted
+    Row(
+        Modifier.padding(top = 12.dp).fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).background(bg)
+            .clickable(role = Role.Button, onClick = onClick).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.size(40.dp).border(1.dp, gold, IwtCorners.tag), contentAlignment = Alignment.Center) {
+            Text("\u6b69", style = TextStyle(fontFamily = IwtSerif, fontSize = 20.sp, color = gold), modifier = Modifier.clearAndSetSemantics { })
+        }
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.settings_pro_row), style = TextStyle(fontFamily = IwtSerif, fontSize = 18.sp, color = ink))
+            Text(stringResource(R.string.settings_pro_card_sub), style = TextStyle(fontFamily = IwtSans, fontSize = 14.sp, lineHeight = 20.sp, color = muted))
+        }
+        Text("\u203a", style = TextStyle(fontSize = 22.sp, color = gold), modifier = Modifier.clearAndSetSemantics { })
     }
 }
 

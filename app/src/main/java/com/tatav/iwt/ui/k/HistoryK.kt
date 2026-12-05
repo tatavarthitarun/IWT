@@ -185,12 +185,12 @@ fun HistoryKContent(
                 }
             }
             if (walks.isNotEmpty()) {
-                item { Box(Modifier.padding(horizontal = IwtDimens.screenPadding, vertical = 16.dp)) { StatsBlock(walks, dates) } }
+                item { Box(Modifier.padding(horizontal = IwtDimens.screenPadding, vertical = 12.dp)) { StatsBlock(walks, dates) } }
                 item { Box(Modifier.padding(horizontal = IwtDimens.screenPadding)) { MonthCalendar(YearMonth.from(today), today, dates) } }
             }
-            item { Box(Modifier.padding(horizontal = IwtDimens.screenPadding, vertical = 20.dp)) { GatePath(earned, progress, onGate = { openGate = it }) } }
+            item { Box(Modifier.padding(horizontal = IwtDimens.screenPadding, vertical = 14.dp)) { GatePath(earned, progress, onGate = { openGate = it }) } }
             item(key = "weekly-report") {
-                Box(Modifier.padding(horizontal = IwtDimens.screenPadding).padding(bottom = 16.dp)) {
+                Box(Modifier.padding(horizontal = IwtDimens.screenPadding).padding(bottom = 12.dp)) {
                     WeeklyReportSection(report, isPro, onShare = { onShareReport(report) }, onOpenPaywall = onOpenPaywall)
                 }
             }
@@ -211,12 +211,7 @@ fun HistoryKContent(
                             WalkRow(w, today, onShare = { onShare(w.id) }, onDelete = { pendingDelete = w.id })
                         }
                     }
-                    item(key = "gap-$month") { Spacer(Modifier.height(12.dp)) }
-                }
-                item(key = "seals") {
-                    Box(Modifier.padding(horizontal = IwtDimens.screenPadding, vertical = 12.dp)) {
-                        SealsRow(sealItems(allDates), onSeal = { openGate = it })
-                    }
+                    item(key = "gap-$month") { Spacer(Modifier.height(8.dp)) }
                 }
             }
         }
@@ -328,9 +323,9 @@ private fun MonthCalendar(month: YearMonth, today: LocalDate, dates: Set<LocalDa
                 style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, color = c.muted),
             )
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(6.dp))
         cells.chunked(7).forEach { week ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                 week.forEach { day ->
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         if (day != null) {
@@ -339,7 +334,7 @@ private fun MonthCalendar(month: YearMonth, today: LocalDate, dates: Set<LocalDa
                             val isToday = date == today
                             val desc = stringResource(if (walked) R.string.history_calendar_day_walked else R.string.history_calendar_day_none, day)
                             Box(
-                                Modifier.size(34.dp)
+                                Modifier.size(32.dp)
                                     .background(if (walked) c.red else Color.Transparent, CircleShape)
                                     .border(if (isToday) 1.5.dp else 0.dp, if (isToday) c.ink else Color.Transparent, CircleShape)
                                     .semantics { contentDescription = desc },
@@ -355,7 +350,7 @@ private fun MonthCalendar(month: YearMonth, today: LocalDate, dates: Set<LocalDa
         Text(
             stringResource(R.string.history_calendar_note),
             style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, color = c.muted),
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier.padding(top = 4.dp),
         )
     }
 }
@@ -381,7 +376,7 @@ private fun GatePath(earned: Set<Milestone>, progress: GateProgress, onGate: (Mi
             )
             Text(stringResource(R.string.history_path_sub), style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, color = c.muted))
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         Box(Modifier.fillMaxWidth()) {
             // the path line runs through the gate feet; red up to the last crossed gate
             Canvas(Modifier.fillMaxWidth().height(44.dp)) {
@@ -418,7 +413,7 @@ private fun GatePath(earned: Set<Milestone>, progress: GateProgress, onGate: (Mi
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(6.dp))
         val next = progress.next
         val body = TextStyle(fontFamily = IwtSans, fontSize = 14.sp, color = c.ink)
         if (next == null) {
@@ -435,57 +430,6 @@ private fun GatePath(earned: Set<Milestone>, progress: GateProgress, onGate: (Mi
                 },
                 style = body,
             )
-        }
-    }
-}
-
-/** The hanko seals, one per gate: filled with a date when earned, pale with what is needed when locked. */
-@Composable
-private fun SealsRow(items: List<SealItem>, onSeal: (Milestone) -> Unit) {
-    val c = IwtTheme.colors
-    val locale = LocalConfiguration.current.locales[0]
-    val dateFormat = remember(locale) { DateTimeFormatter.ofPattern("d MMM", locale) }
-    Column(Modifier.fillMaxWidth()) {
-        Text(
-            stringResource(R.string.history_seals_title),
-            style = TextStyle(fontFamily = IwtSerif, fontWeight = FontWeight.Medium, fontSize = 18.sp, color = c.ink),
-            modifier = Modifier.semantics { heading() },
-        )
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            items.forEach { item ->
-                val m = item.milestone
-                val date = item.reached?.format(dateFormat)
-                val desc = if (date != null) stringResource(R.string.history_seal_a11y_earned, m.seal, date)
-                else stringResource(R.string.history_seal_a11y_locked, m.seal)
-                val fill = if (item.earned) c.seal else if (c.isDark) c.line else IwtFixedColors.SealLocked
-                val ink = if (item.earned) c.onSeal else if (c.isDark) c.line2 else IwtFixedColors.SealLockedText
-                val edge = if (item.earned) c.sealBorder else fill
-                Column(
-                    Modifier.weight(1f).heightIn(min = IwtDimens.minTouch).clip(IwtCorners.button)
-                        .clickable(role = Role.Button, onClick = { onSeal(m) })
-                        .semantics(mergeDescendants = true) { contentDescription = desc },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Box(
-                        Modifier.size(44.dp)
-                            .rotate(if (item.earned) (if (m.gate % 2 == 1) -4f else 3f) else 0f)
-                            .background(fill, IwtCorners.seal)
-                            .border(1.dp, edge, IwtCorners.seal),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            m.seal,
-                            style = TextStyle(fontFamily = IwtSerifJp, fontSize = if (m.seal.length > 1) 16.sp else 22.sp, color = ink),
-                        )
-                    }
-                    Text(
-                        date ?: stringResource(gateLabelRes(m)),
-                        style = TextStyle(fontFamily = IwtSans, fontSize = 11.sp, color = c.muted, textAlign = TextAlign.Center, lineHeight = 14.sp),
-                    )
-                }
-            }
         }
     }
 }

@@ -199,9 +199,6 @@
     <string name="history_gate_earned">%1$sの鳥居、到達済み</string>
     <string name="history_gate_next">%1$sの鳥居、次の目標</string>
     <string name="history_gate_locked">%1$sの鳥居、まだです</string>
-    <string name="history_seals_title">あなたの印</string>
-    <string name="history_seal_a11y_earned">印 %1$s、%2$s に獲得</string>
-    <string name="history_seal_a11y_locked">印 %1$s、未獲得</string>
     <string name="history_next_prefix">次の鳥居:</string>
     <plurals name="history_more_days">
         <item quantity="other">あと%1$d日連続</item>
@@ -434,4 +431,18 @@
     <string name="settings_flute_shakuhachi">尺八（日本の竹笛）</string>
     <string name="settings_flute_bansuri">バンスリ（インドの竹笛）</string>
     <string name="settings_music_bamboo">竹笛</string>
+    <string name="notif_walk_in_progress">ウォーキング中</string>
+    <string name="home_own_segment">自分用</string>
+    <string name="settings_sounds_title">サウンド</string>
+    <string name="settings_sounds_summary">音声 %1$s · 環境音 %2$s · 音楽 %3$s</string>
+    <string name="settings_on">オン</string>
+    <string name="settings_off">オフ</string>
+    <string name="settings_pro_card_sub">漆と桜のテーマ · プラン · 広告なし</string>
+    <string name="settings_privacy_policy">プライバシーポリシー</string>
+    <string name="settings_terms">利用規約</string>
+    <string name="legal_note_privacy">このポリシーは英語で書かれています。</string>
+    <string name="legal_note_terms">この利用規約は英語で書かれています。</string>
+    <string name="pro_head_themes">PROテーマ</string>
+    <string name="pro_not_now">今はしない</string>
+    <string name="report_locked_cta">週間レポートを見る</string>
 </resources>

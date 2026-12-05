@@ -16,6 +16,8 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.tatav.iwt.i18n.AppLanguage
+import com.tatav.iwt.notification.WalkNotification
+import com.tatav.iwt.ui.theme.IwtThemeName
 import com.tatav.iwt.sound.WalkMusic
 import com.tatav.iwt.sound.trackFor
 import com.tatav.iwt.workout.Cue
@@ -61,6 +63,7 @@ class WorkoutNotificationService : Service() {
     private var speaker: CueSpeaker? = null
     /** Strings for the notification: the app language. */
     private lateinit var uiContext: Context
+    private lateinit var walkNotification: WalkNotification
     private var wakeLock: PowerManager.WakeLock? = null
     private var lastNotificationKey: Any? = null
     /** Walk music for the current walk (null when switched off or not started yet). */
@@ -80,6 +83,8 @@ class WorkoutNotificationService : Service() {
         private const val ACTION_STOP = "com.tatav.iwt.action.STOP_WALK"
         /** Cues older than this were queued while no service was listening; drop them. */
         private const val STALE_CUE_MS = 10_000L
+        /** How often the notification is re-posted while running (progress line); the countdowns tick on their own. */
+        private const val PROGRESS_REFRESH_MS = 20_000L
 
         /** Start (or keep) the service hosting the walk. Call after [WorkoutEngine.start]/resume. */
         fun ensureRunning(context: Context) {
@@ -101,6 +106,9 @@ class WorkoutNotificationService : Service() {
         val appLocale = if (language == AppLanguage.ENGLISH) Locale.US else Locale.forLanguageTag(language.tag)
         uiContext = AppLanguage.localizedContext(this, appLocale)
         createChannel()
+        // The theme only tints the notification accent; fall back to the default if settings cannot be read.
+        val themeName = try { runBlocking(Dispatchers.IO) { loadSettings(this@WorkoutNotificationService).themeName } } catch (e: Exception) { IwtThemeName.WASHI }
+        walkNotification = WalkNotification(this, uiContext, CHANNEL_ID, themeName)
         // One small DataStore read, once per walk: which voice the user picked.
         val voice = try { runBlocking(Dispatchers.IO) { loadWalkVoice(this@WorkoutNotificationService) } } catch (e: Exception) { WalkVoice.DEFAULT }
         speaker = if (voice.isRecorded) ClipCueSpeaker(this, uiContext, voice, language) else TtsCueSpeaker(this, uiContext)
@@ -178,8 +186,12 @@ class WorkoutNotificationService : Service() {
                 scheduleStop()
             }
         }
-        // The notification's chronometer counts down by itself; only re-post when something visible changes.
-        val key = listOf(s.status, s.phaseIndex, if (s.status == EngineStatus.PAUSED) s.elapsedMs else 0L)
+        // The notification's chronometers count down by themselves; only re-post when something visible
+        // changes: status, phase, a pause point, or every PROGRESS_REFRESH_MS for the progress line.
+        val key = listOf(
+            s.status, s.phaseIndex,
+            if (s.status == EngineStatus.PAUSED) s.elapsedMs else s.elapsedMs / PROGRESS_REFRESH_MS,
+        )
         if (key != lastNotificationKey && (s.status == EngineStatus.RUNNING || s.status == EngineStatus.PAUSED)) {
             lastNotificationKey = key
             notificationManager().notify(NOTIFICATION_ID, buildNotification(s))
@@ -292,42 +304,13 @@ class WorkoutNotificationService : Service() {
         val contentIntent = PendingIntent.getActivity(
             this, 0, openApp, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val phase = s.phase
-        val title = phase?.let { phaseName(uiContext, it.kind) } ?: uiContext.getString(R.string.app_name)
-        val next = s.phases.getOrNull(s.phaseIndex + 1)
-        val detail = listOfNotNull(
-            s.round?.let { uiContext.getString(R.string.notif_round, it, s.totalRounds) },
-            next?.let { uiContext.getString(R.string.notif_next, phaseName(uiContext, it.kind).lowercase(uiContext.resources.configuration.locales[0])) }
-                ?: if (phase != null) uiContext.getString(R.string.notif_last_phase) else null,
-        ).joinToString(" · ")
-
-        val b = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_walk)
-            .setColor(0xFFA8352B.toInt())
-            .setContentTitle(title)
-            .setContentIntent(contentIntent)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setSilent(true)
-            .setCategory(NotificationCompat.CATEGORY_WORKOUT)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-
-        if (s.status == EngineStatus.PAUSED) {
-            b.setContentText(uiContext.getString(R.string.notif_paused, formatMs(s.phaseRemainingMs)))
-                .setShowWhen(false)
-                .addAction(0, uiContext.getString(R.string.notif_resume), serviceIntent(ACTION_RESUME, 1))
+        val toggle = if (s.status == EngineStatus.PAUSED) {
+            NotificationCompat.Action(0, uiContext.getString(R.string.walk_resume), serviceIntent(ACTION_RESUME, 1))
         } else {
-            // Live countdown of this phase, drawn by the system; no per-second updates needed.
-            b.setContentText(detail)
-                .setUsesChronometer(true)
-                .setChronometerCountDown(true)
-                .setShowWhen(true)
-                .setWhen(System.currentTimeMillis() + s.phaseRemainingMs)
-                .addAction(0, uiContext.getString(R.string.notif_pause), serviceIntent(ACTION_PAUSE, 1))
+            NotificationCompat.Action(0, uiContext.getString(R.string.walk_pause), serviceIntent(ACTION_PAUSE, 1))
         }
-        b.addAction(0, uiContext.getString(R.string.notif_stop), serviceIntent(ACTION_STOP, 2))
-        return b.build()
+        val stop = NotificationCompat.Action(0, uiContext.getString(R.string.walk_end), serviceIntent(ACTION_STOP, 2))
+        return walkNotification.build(s, contentIntent, toggle, stop)
     }
 
     private fun serviceIntent(action: String, requestCode: Int): PendingIntent = PendingIntent.getService(
@@ -335,18 +318,4 @@ class WorkoutNotificationService : Service() {
         Intent(this, WorkoutNotificationService::class.java).setAction(action),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
-
-    private fun phaseName(ctx: Context, kind: PhaseKind): String = ctx.getString(
-        when (kind) {
-            PhaseKind.WARM_UP -> R.string.phase_warm_up
-            PhaseKind.SLOW -> R.string.phase_slow
-            PhaseKind.FAST -> R.string.phase_fast
-            PhaseKind.COOL_DOWN -> R.string.phase_cool_down
-        },
-    )
-
-    private fun formatMs(ms: Long): String {
-        val total = ((ms + 999) / 1000).toInt()
-        return "%d:%02d".format(total / 60, total % 60)
-    }
 }

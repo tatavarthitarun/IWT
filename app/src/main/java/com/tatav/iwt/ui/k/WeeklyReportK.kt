@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.Build
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,13 +20,15 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -92,51 +95,117 @@ private fun trendSentence(context: Context, r: WeeklyReport.Report): String = wh
 
 /**
  * Weekly report card for History. Pro: last week's numbers, the comparison in calm words, best day and Share.
- * Free: the same layout as an empty placeholder with a Pro tag and a "Get Pro" button.
+ * Free: the same report drawn blurred (a frosted scrim where the phone cannot blur) with a lock, "Pro" and one line; tap opens the paywall.
  */
 @Composable
 fun WeeklyReportSection(report: WeeklyReport.Report, isPro: Boolean, onShare: () -> Unit, onOpenPaywall: () -> Unit) {
     val c = IwtTheme.colors
     val context = LocalContext.current
-    val locale = LocalConfiguration.current.locales[0]
     val range = weekRangeText(context, report.weekStart, report.weekEnd)
+    if (!isPro) {
+        LockedReport(if (report.hasWalks) report else sampleReport(report), range, onOpenPaywall)
+        return
+    }
     Column(Modifier.fillMaxWidth()) {
         Hairline()
-        Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    stringResource(R.string.report_title),
-                    style = TextStyle(fontFamily = IwtSerif, fontWeight = FontWeight.Medium, fontSize = 18.sp, color = c.ink),
-                    modifier = Modifier.semantics { heading() },
-                )
-                if (!isPro) ProTag()
-            }
-            Text(range, style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, color = c.muted))
-        }
-        if (!isPro) {
-            LockedBody(onOpenPaywall)
-        } else if (!report.hasWalks) {
+        ReportHeader(range, showPro = false, modifier = Modifier.padding(top = 14.dp))
+        if (!report.hasWalks) {
             Text(
                 stringResource(R.string.report_empty),
                 style = TextStyle(fontFamily = IwtSans, fontSize = 15.sp, lineHeight = 22.sp, color = c.muted),
                 modifier = Modifier.padding(vertical = 18.dp),
             )
         } else {
-            val first = report.trend == WeeklyReport.Trend.FIRST_WEEK
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                ReportStat(report.totals.walks.toString(), stringResource(R.string.report_walks), if (first) null else deltaText(report.walksDelta), Modifier.weight(1f), firstCell = true)
-                ReportStat(report.totals.minutes.toString(), stringResource(R.string.report_minutes), if (first) null else deltaText(report.minutesDelta), Modifier.weight(1f))
-                ReportStat(report.totals.fastMinutes.toString(), stringResource(R.string.report_fast), if (first) null else deltaText(report.fastDelta), Modifier.weight(1f))
-            }
-            Text(trendSentence(report), style = TextStyle(fontFamily = IwtSans, fontSize = 15.sp, lineHeight = 22.sp, color = c.ink), modifier = Modifier.padding(top = 12.dp))
-            report.bestDay?.let {
-                val day = it.date.dayOfWeek.getDisplayName(DayStyle.FULL, locale)
-                Text(stringResource(R.string.report_best_day, day, it.minutes), style = TextStyle(fontFamily = IwtSans, fontSize = 14.sp, color = c.muted), modifier = Modifier.padding(top = 4.dp))
-            }
-            OutlineAction(stringResource(R.string.report_share), onShare, Modifier.padding(top = 14.dp))
+            ReportBody(report, onShare)
         }
         Box(Modifier.height(16.dp))
         Hairline()
+    }
+}
+
+@Composable
+private fun ReportHeader(range: String, showPro: Boolean, modifier: Modifier = Modifier) {
+    val c = IwtTheme.colors
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                stringResource(R.string.report_title),
+                style = TextStyle(fontFamily = IwtSerif, fontWeight = FontWeight.Medium, fontSize = 18.sp, color = c.ink),
+                modifier = Modifier.semantics { heading() },
+            )
+            if (showPro) ProTag()
+        }
+        Text(range, style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, color = c.muted))
+    }
+}
+
+/** The numbers, the comparison sentence and the best day. [onShare] null leaves the Share button out. */
+@Composable
+private fun ReportBody(report: WeeklyReport.Report, onShare: (() -> Unit)?) {
+    val c = IwtTheme.colors
+    val locale = LocalConfiguration.current.locales[0]
+    val first = report.trend == WeeklyReport.Trend.FIRST_WEEK
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        ReportStat(report.totals.walks.toString(), stringResource(R.string.report_walks), if (first) null else deltaText(report.walksDelta), Modifier.weight(1f), firstCell = true)
+        ReportStat(report.totals.minutes.toString(), stringResource(R.string.report_minutes), if (first) null else deltaText(report.minutesDelta), Modifier.weight(1f))
+        ReportStat(report.totals.fastMinutes.toString(), stringResource(R.string.report_fast), if (first) null else deltaText(report.fastDelta), Modifier.weight(1f))
+    }
+    Text(trendSentence(report), style = TextStyle(fontFamily = IwtSans, fontSize = 15.sp, lineHeight = 22.sp, color = c.ink), modifier = Modifier.padding(top = 12.dp))
+    report.bestDay?.let {
+        val day = it.date.dayOfWeek.getDisplayName(DayStyle.FULL, locale)
+        Text(stringResource(R.string.report_best_day, day, it.minutes), style = TextStyle(fontFamily = IwtSans, fontSize = 14.sp, color = c.muted), modifier = Modifier.padding(top = 4.dp))
+    }
+    if (onShare != null) OutlineAction(stringResource(R.string.report_share), onShare, Modifier.padding(top = 14.dp))
+}
+
+/** Free users with no walks last week still see a frosted example, so the card looks the same for everyone. */
+private fun sampleReport(of: WeeklyReport.Report): WeeklyReport.Report {
+    val start = of.weekStart
+    return WeeklyReport.report(
+        listOf(WalkLite(start, 30, 900), WalkLite(start.plusDays(2), 30, 900), WalkLite(start.plusDays(4), 45, 1350), WalkLite(start.plusDays(5), 30, 900)),
+        start,
+    )
+}
+
+/** True where Modifier.blur really blurs (Android 12 and up). Older phones get a heavier scrim instead. */
+internal fun canBlur(sdk: Int = Build.VERSION.SDK_INT): Boolean = sdk >= Build.VERSION_CODES.S
+
+/** Opacity of the frosted cover over the report: lighter when the content underneath is truly blurred. */
+internal fun lockScrimAlpha(blurWorks: Boolean): Float = if (blurWorks) 0.55f else 0.93f
+
+@Composable
+private fun LockedReport(report: WeeklyReport.Report, range: String, onOpenPaywall: () -> Unit) {
+    val c = IwtTheme.colors
+    val blurWorks = canBlur()
+    val shape = IwtCorners.card
+    val cta = stringResource(R.string.report_locked_cta)
+    val pro = stringResource(R.string.settings_theme_pro)
+    Box(
+        Modifier.fillMaxWidth().clip(shape).border(1.dp, c.line, shape)
+            .semantics(mergeDescendants = true) { contentDescription = "$pro. $cta" }
+            .clickable(role = Role.Button, onClick = onOpenPaywall),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp).then(if (blurWorks) Modifier.blur(6.dp) else Modifier).clearAndSetSemantics { },
+        ) {
+            ReportHeader(range, showPro = false)
+            ReportBody(report, onShare = null)
+        }
+        Column(
+            Modifier.matchParentSize().background(
+                Brush.verticalGradient(listOf(c.background.copy(alpha = lockScrimAlpha(blurWorks)), c.background.copy(alpha = lockScrimAlpha(blurWorks) - 0.1f))),
+            ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LineIcon(18.dp, strokeWidth = 1.8f) { s ->
+                    drawPath(svgPath("M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"), c.gold, style = s)
+                }
+                ProTag()
+            }
+            Text(cta, style = TextStyle(fontFamily = IwtSerif, fontWeight = FontWeight.Medium, fontSize = 18.sp, color = c.ink, textAlign = TextAlign.Center), modifier = Modifier.padding(top = 8.dp))
+        }
     }
 }
 
@@ -152,30 +221,6 @@ private fun ReportStat(value: String, label: String, delta: String?, modifier: M
             Text(delta ?: " ", style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, color = c.muted))
         }
     }
-}
-
-/** Placeholder for free users: the shape of the report with no numbers, then a short pitch. */
-@Composable
-private fun LockedBody(onOpenPaywall: () -> Unit) {
-    val c = IwtTheme.colors
-    Row(Modifier.fillMaxWidth().padding(top = 14.dp).alpha(0.45f).clearAndSetSemantics { }) {
-        listOf(R.string.report_walks, R.string.report_minutes, R.string.report_fast).forEachIndexed { i, label ->
-            Column(Modifier.weight(1f).padding(start = if (i == 0) 0.dp else 14.dp)) {
-                Text("–", style = IwtTheme.styles.statNumber.copy(color = c.ink))
-                Text(stringResource(label).uppercase(), style = TextStyle(fontFamily = IwtSans, fontSize = 12.sp, letterSpacing = iwtSpacing(1.sp), color = c.muted))
-            }
-        }
-    }
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp).alpha(0.45f).clearAndSetSemantics { }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.fillMaxWidth(0.9f).height(8.dp).background(c.line))
-        Box(Modifier.fillMaxWidth(0.6f).height(8.dp).background(c.line))
-    }
-    Text(stringResource(R.string.report_pro_body), style = TextStyle(fontFamily = IwtSans, fontSize = 14.sp, lineHeight = 20.sp, color = c.muted), modifier = Modifier.padding(top = 14.dp))
-    Box(
-        Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = IwtDimens.secondaryButtonHeight).clip(IwtCorners.button).background(c.cta)
-            .clickable(role = Role.Button, onClick = onOpenPaywall),
-        contentAlignment = Alignment.Center,
-    ) { Text(stringResource(R.string.report_pro_cta), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = c.onCta, textAlign = TextAlign.Center)) }
 }
 
 // ---- Share card ----

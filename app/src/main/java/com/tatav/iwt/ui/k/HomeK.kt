@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,6 +29,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -200,29 +203,45 @@ fun HomeKContent(
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding()) {
     Column(
         Modifier.weight(1f).fillMaxWidth()
-            .verticalScroll(rememberScrollState()).padding(horizontal = IwtDimens.screenPadding, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .verticalScroll(rememberScrollState()).padding(horizontal = IwtDimens.screenPadding, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Header(state, onShowHistory, onShowSettings)
         Hairline()
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             MinutesRing(state.durationMin)
             PlanLine(state.rounds, state.slowMin, state.fastMin)
-            DurationPicker(state.durationMin, onDurationChange)
-            if (state.isPro) PresetRow(state.setup, state.presets, actions.onApplyClassic, actions.onApplyPreset, actions.onEditPresets)
+            var picker by remember { mutableStateOf(false) }
+            val matched = matchedPreset(state.setup, state.presets)
+            val ownLabel = if (state.isPro && matched != null) matched.name else stringResource(R.string.home_own_segment)
+            val own = OwnSegment(
+                label = ownLabel,
+                showPro = !state.isPro,
+                selected = ownSegmentSelected(state.isPro, state.setup, state.presets),
+                description = stringResource(R.string.home_own_title),
+                onClick = {
+                    when (ownSegmentAction(state.isPro, state.presets.isNotEmpty())) {
+                        OwnSegmentAction.OPEN_PAYWALL -> actions.onOpenPaywall()
+                        OwnSegmentAction.OPEN_PICKER -> picker = true
+                        OwnSegmentAction.OPEN_EDITOR -> actions.onEditPresets()
+                    }
+                },
+            )
+            DurationPicker(state.durationMin, onDurationChange, own = own)
             StartButton(onStartWalk)
+            if (picker) {
+                OwnPickerDialog(
+                    setup = state.setup, presets = state.presets,
+                    onClassic = { picker = false; actions.onApplyClassic() },
+                    onPreset = { picker = false; actions.onApplyPreset(it) },
+                    onEdit = { picker = false; actions.onEditPresets() },
+                    onDismiss = { picker = false },
+                )
+            }
         }
         Hairline()
         state.weekly?.let { WeeklyHomeCard(it, actions.onOpenReport, actions.onDismissReport) }
-        val plan = state.plan
-        if (plan != null) {
-            PlanCard(plan, state.durationMin, actions.onOpenPlans, actions.onUsePlanLength)
-        } else {
-            HomeLinkRow(stringResource(R.string.home_plans_title), stringResource(R.string.home_plans_sub), showPro = !state.isPro, onClick = if (state.isPro) actions.onOpenPlans else actions.onOpenPaywall)
-        }
-        if (!state.isPro) {
-            HomeLinkRow(stringResource(R.string.home_own_title), stringResource(R.string.home_own_sub), showPro = true, onClick = actions.onOpenPaywall)
-        }
+        state.plan?.let { PlanCard(it, state.durationMin, actions.onOpenPlans, actions.onUsePlanLength) }
         WeekSection(state)
         StatsRow(state)
     }
@@ -336,18 +355,22 @@ private const val TEST_DURATION = 6
 private fun isDebuggableBuild(context: android.content.Context): Boolean =
     (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
+/** The 4th segment of the minutes control: "Own" (custom intervals). Free users see a PRO tag and get the paywall. */
+data class OwnSegment(val label: String, val showPro: Boolean, val selected: Boolean, val description: String, val onClick: () -> Unit)
+
 @Composable
-internal fun DurationPicker(selected: Int, onSelect: (Int) -> Unit) {
+internal fun DurationPicker(selected: Int, onSelect: (Int) -> Unit, own: OwnSegment? = null) {
     val c = IwtTheme.colors
     val context = androidx.compose.ui.platform.LocalContext.current
     val base = remember { if (isDebuggableBuild(context)) listOf(TEST_DURATION) + DURATIONS else DURATIONS }
-    // A Pro length such as 35 minutes shows up as its own highlighted segment.
-    val durations = if (selected in base) base else (base + selected).sorted()
+    val ownOn = own?.selected == true
+    // A Pro length such as 35 minutes shows up as its own highlighted segment (not while "Own" already stands for it).
+    val durations = if (selected in base || ownOn) base else (base + selected).sorted()
     Row(
         Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(IwtCorners.button).border(1.dp, c.line, IwtCorners.button).padding(1.dp),
     ) {
         durations.forEachIndexed { i, minutes ->
-            val isSelected = minutes == selected
+            val isSelected = minutes == selected && !ownOn
             val desc = stringResource(R.string.home_duration_desc, minutes)
             Box(
                 Modifier.weight(1f).height(46.dp)
@@ -373,8 +396,82 @@ internal fun DurationPicker(selected: Int, onSelect: (Int) -> Unit) {
                     }
                 }
             }
-            if (i < durations.lastIndex) Box(Modifier.size(1.dp, 46.dp).background(c.line))
+            if (i < durations.lastIndex || own != null) Box(Modifier.size(1.dp, 46.dp).background(c.line))
         }
+        if (own != null) {
+            Box(
+                Modifier.weight(1.4f).height(46.dp)
+                    .background(if (own.selected) c.selected else androidx.compose.ui.graphics.Color.Transparent)
+                    .semantics { contentDescription = own.description }
+                    .selectable(selected = own.selected, role = Role.RadioButton, onClick = own.onClick)
+                    .padding(horizontal = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        own.label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        style = TextStyle(fontFamily = IwtSans, fontSize = 15.sp, fontWeight = if (own.selected) FontWeight.SemiBold else FontWeight.Medium, color = if (own.selected) c.onSelected else c.ink),
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (own.showPro) ProTag()
+                }
+            }
+        }
+    }
+}
+
+/** Pro: tap "Own" to pick the classic walk or a saved preset, or jump to the presets editor. */
+@Composable
+private fun OwnPickerDialog(
+    setup: WalkSetup, presets: List<IntervalPreset>,
+    onClassic: () -> Unit, onPreset: (IntervalPreset) -> Unit, onEdit: () -> Unit, onDismiss: () -> Unit,
+) {
+    val c = IwtTheme.colors
+    val matched = matchedPreset(setup, presets)
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = c.background, titleContentColor = c.ink, textContentColor = c.ink,
+        title = { Text(stringResource(R.string.home_own_title), style = TextStyle(fontFamily = IwtSerif, fontSize = 20.sp)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                val classic = stringResource(R.string.home_preset_classic)
+                OwnPickerRow(classic, "3 \u00b7 3", matched == null && setup.isClassic, stringResource(R.string.home_preset_desc, classic, 3, 3), onClassic)
+                presets.forEach { p ->
+                    OwnPickerRow(p.name, "${p.slowMin} \u00b7 ${p.fastMin}", p === matched, stringResource(R.string.home_preset_desc, p.name, p.slowMin, p.fastMin)) { onPreset(p) }
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(
+                onClick = onEdit, modifier = Modifier.heightIn(min = IwtDimens.minTouch),
+                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = c.red),
+            ) { Text(stringResource(R.string.home_presets_edit), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)) }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(
+                onClick = onDismiss, modifier = Modifier.heightIn(min = IwtDimens.minTouch),
+                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = c.ink),
+            ) { Text(stringResource(R.string.settings_cancel), style = TextStyle(fontFamily = IwtSans, fontSize = 15.sp)) }
+        },
+    )
+}
+
+@Composable
+private fun OwnPickerRow(name: String, sub: String, selected: Boolean, desc: String, onClick: () -> Unit) {
+    val c = IwtTheme.colors
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp)
+            .semantics { contentDescription = desc }
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        androidx.compose.material3.RadioButton(
+            selected = selected, onClick = null,
+            colors = androidx.compose.material3.RadioButtonDefaults.colors(selectedColor = c.red, unselectedColor = c.muted),
+        )
+        Text(name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = TextStyle(fontFamily = IwtSans, fontSize = 16.sp, color = c.ink), modifier = Modifier.weight(1f))
+        Text(sub, style = TextStyle(fontFamily = IwtSans, fontSize = 14.sp, color = c.muted))
     }
 }
 

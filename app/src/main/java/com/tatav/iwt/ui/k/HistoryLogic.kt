@@ -115,12 +115,3 @@ fun gateUnlockOf(m: Milestone, walkCount: Int, currentStreak: Int): GateUnlock {
     val have = if (streak) currentStreak else walkCount
     return GateUnlock(have.coerceIn(0, m.threshold), m.threshold, streak)
 }
-
-/** One seal in the History seals row: earned (with the day it was reached) or locked. */
-data class SealItem(val milestone: Milestone, val reached: LocalDate?) {
-    val earned: Boolean get() = reached != null
-}
-
-/** All five seals in gate order. [reached] is the day each gate was first reached, null while locked. */
-fun sealItems(walkDates: Collection<LocalDate>): List<SealItem> =
-    Milestone.entries.map { SealItem(it, gateReachedDate(it, walkDates)) }

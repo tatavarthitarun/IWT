@@ -203,9 +203,6 @@
     <string name="history_gate_earned">%1$s का द्वार, पार किया</string>
     <string name="history_gate_next">%1$s का द्वार, अगला</string>
     <string name="history_gate_locked">%1$s का द्वार, अभी नहीं</string>
-    <string name="history_seals_title">आपकी मुहरें</string>
-    <string name="history_seal_a11y_earned">मुहर %1$s, %2$s को मिली</string>
-    <string name="history_seal_a11y_locked">मुहर %1$s, बंद</string>
     <string name="history_next_prefix">अगला द्वार:</string>
     <plurals name="history_more_days">
         <item quantity="one">लगातार %1$d दिन और</item>
@@ -441,4 +438,18 @@
     <string name="settings_flute_shakuhachi">शकुहाची (जापानी बांस की बांसुरी)</string>
     <string name="settings_flute_bansuri">बांसुरी (भारतीय बांस की बांसुरी)</string>
     <string name="settings_music_bamboo">बांस की बांसुरी</string>
+    <string name="notif_walk_in_progress">सैर जारी है</string>
+    <string name="home_own_segment">अपना</string>
+    <string name="settings_sounds_title">ध्वनियाँ</string>
+    <string name="settings_sounds_summary">आवाज़ %1$s · पृष्ठभूमि %2$s · संगीत %3$s</string>
+    <string name="settings_on">चालू</string>
+    <string name="settings_off">बंद</string>
+    <string name="settings_pro_card_sub">उरुशी + साकुरा थीम · योजनाएँ · विज्ञापन नहीं</string>
+    <string name="settings_privacy_policy">गोपनीयता नीति</string>
+    <string name="settings_terms">उपयोग की शर्तें</string>
+    <string name="legal_note_privacy">यह नीति अंग्रेज़ी में है।</string>
+    <string name="legal_note_terms">ये शर्तें अंग्रेज़ी में हैं।</string>
+    <string name="pro_head_themes">प्रो थीम</string>
+    <string name="pro_not_now">अभी नहीं</string>
+    <string name="report_locked_cta">अपनी साप्ताहिक रिपोर्ट देखें</string>
 </resources>

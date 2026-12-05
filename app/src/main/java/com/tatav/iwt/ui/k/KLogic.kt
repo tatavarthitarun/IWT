@@ -1,5 +1,7 @@
 package com.tatav.iwt.ui.k
 
+import com.tatav.iwt.workout.IntervalPreset
+import com.tatav.iwt.workout.WalkSetup
 import com.tatav.iwt.workout.WorkoutPlan
 import java.time.LocalDate
 
@@ -39,3 +41,20 @@ fun roundsFor(
     durationMin: Int, warmUp: Boolean, coolDown: Boolean,
     slowMin: Int = WorkoutPlan.DEFAULT_INTERVAL_MIN, fastMin: Int = WorkoutPlan.DEFAULT_INTERVAL_MIN,
 ): Int = WorkoutPlan.totalRounds(WorkoutPlan.build(durationMin, warmUp, coolDown, slowMin, fastMin))
+
+/** What tapping the 4th segment ("Own") of the minutes control does. */
+enum class OwnSegmentAction { OPEN_PAYWALL, OPEN_PICKER, OPEN_EDITOR }
+
+/** Free: paywall. Pro with saved presets: a small picker. Pro with none yet: straight to the presets editor. */
+fun ownSegmentAction(isPro: Boolean, hasPresets: Boolean): OwnSegmentAction = when {
+    !isPro -> OwnSegmentAction.OPEN_PAYWALL
+    hasPresets -> OwnSegmentAction.OPEN_PICKER
+    else -> OwnSegmentAction.OPEN_EDITOR
+}
+
+/** The saved preset the walk setup equals, or null. */
+fun matchedPreset(setup: WalkSetup, presets: List<IntervalPreset>): IntervalPreset? = presets.firstOrNull { setup.matches(it) }
+
+/** The 4th segment is highlighted for Pro users on any non-classic walk, or one that matches a saved preset. */
+fun ownSegmentSelected(isPro: Boolean, setup: WalkSetup, presets: List<IntervalPreset>): Boolean =
+    isPro && (!setup.isClassic || matchedPreset(setup, presets) != null)
