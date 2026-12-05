@@ -420,4 +420,18 @@
     <string name="settings_walk_voice_phone">スマホの音声</string>
     <string name="settings_walk_voice_phone_sub">お使いのスマホの読み上げ機能</string>
     <string name="settings_walk_voice_preview">%1$sの声を聞く</string>
+    <!-- Sounds: ambient + walk music -->
+    <string name="settings_head_sounds">サウンド</string>
+    <string name="settings_sounds_note">ほかのアプリが音を出すと自動で止まります</string>
+    <string name="settings_ambient">環境音</string>
+    <string name="settings_ambient_sub">アプリを開いている間、かすかに流れる笛の音</string>
+    <string name="settings_ambient_choice">環境音の種類</string>
+    <string name="settings_ambient_volume">音量</string>
+    <string name="settings_music">ウォーキング音楽</string>
+    <string name="settings_music_sub">ゆっくりの時間は穏やかに、速歩きの時間は軽快に</string>
+    <string name="settings_music_choice">ウォーキング音楽の種類</string>
+    <string name="settings_music_volume">音量</string>
+    <string name="settings_flute_shakuhachi">尺八（日本の竹笛）</string>
+    <string name="settings_flute_bansuri">バンスリ（インドの竹笛）</string>
+    <string name="settings_music_bamboo">竹笛</string>
 </resources>

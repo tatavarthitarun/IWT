@@ -427,4 +427,18 @@
     <string name="settings_walk_voice_phone">ఫోన్ వాయిస్</string>
     <string name="settings_walk_voice_phone_sub">మీ ఫోన్ టెక్స్ట్-టు-స్పీచ్</string>
     <string name="settings_walk_voice_preview">%1$s వాయిస్ వినండి</string>
+    <!-- Sounds: ambient + walk music -->
+    <string name="settings_head_sounds">శబ్దాలు</string>
+    <string name="settings_sounds_note">మరో యాప్‌లో ఆడియో వస్తే ఇది దానంతట అదే ఆగిపోతుంది</string>
+    <string name="settings_ambient">నేపథ్య శబ్దం</string>
+    <string name="settings_ambient_sub">యాప్ తెరిచి ఉన్నప్పుడు సన్నని వేణువు నాదం</string>
+    <string name="settings_ambient_choice">నేపథ్య శబ్దం ఎంపిక</string>
+    <string name="settings_ambient_volume">వాల్యూమ్</string>
+    <string name="settings_music">నడక సంగీతం</string>
+    <string name="settings_music_sub">నెమ్మది దశల్లో ప్రశాంతంగా, వేగ దశల్లో ఉత్సాహంగా</string>
+    <string name="settings_music_choice">నడక సంగీతం ఎంపిక</string>
+    <string name="settings_music_volume">వాల్యూమ్</string>
+    <string name="settings_flute_shakuhachi">షకుహాచి (జపాన్ వెదురు వేణువు)</string>
+    <string name="settings_flute_bansuri">వేణువు (భారతీయ వెదురు వేణువు)</string>
+    <string name="settings_music_bamboo">వెదురు వేణువు</string>
 </resources>

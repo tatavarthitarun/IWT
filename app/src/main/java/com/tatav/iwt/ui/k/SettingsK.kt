@@ -31,6 +31,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -64,6 +66,9 @@ import com.tatav.iwt.billing.ProPlan
 import com.tatav.iwt.billing.manageSubscriptionUrl
 import com.tatav.iwt.ClipPreview
 import com.tatav.iwt.i18n.AppLanguage
+import com.tatav.iwt.sound.AmbientChoice
+import com.tatav.iwt.sound.AmbientPlayer
+import com.tatav.iwt.sound.MusicChoice
 import com.tatav.iwt.workout.VoiceClips
 import com.tatav.iwt.workout.WalkVoice
 import com.tatav.iwt.ui.theme.IWTTheme
@@ -219,6 +224,29 @@ fun SettingsKContent(
                 SwitchRow(R.string.settings_encourage, R.string.settings_encourage_sub, settings.encouragement) { onSettingsChange(settings.copy(encouragement = it)) }
             }
             SwitchRow(R.string.settings_vibration, R.string.settings_vibration_sub, settings.hapticEnabled) { onSettingsChange(settings.copy(hapticEnabled = it)) }
+
+            Head(R.string.settings_head_sounds)
+            Text(stringResource(R.string.settings_sounds_note), style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, lineHeight = 18.sp, color = c.muted), modifier = Modifier.padding(top = 4.dp))
+            SwitchRow(R.string.settings_ambient, R.string.settings_ambient_sub, settings.ambientEnabled) { onSettingsChange(settings.copy(ambientEnabled = it)) }
+            if (settings.ambientEnabled) {
+                SoundChoiceRows(
+                    title = R.string.settings_ambient_choice,
+                    options = AmbientChoice.entries.map { stringResource(if (it == AmbientChoice.SHAKUHACHI) R.string.settings_flute_shakuhachi else R.string.settings_flute_bansuri) },
+                    selected = AmbientChoice.entries.indexOf(settings.ambientChoice),
+                    onSelect = { onSettingsChange(settings.copy(ambientChoice = AmbientChoice.entries[it])) },
+                )
+                VolumeRow(R.string.settings_ambient_volume, settings.ambientVolume, onLive = { AmbientPlayer.previewVolume(it) }) { onSettingsChange(settings.copy(ambientVolume = it)) }
+            }
+            SwitchRow(R.string.settings_music, R.string.settings_music_sub, settings.musicEnabled) { onSettingsChange(settings.copy(musicEnabled = it)) }
+            if (settings.musicEnabled) {
+                SoundChoiceRows(
+                    title = R.string.settings_music_choice,
+                    options = MusicChoice.entries.map { stringResource(if (it == MusicChoice.BAMBOO) R.string.settings_music_bamboo else R.string.settings_flute_bansuri) },
+                    selected = MusicChoice.entries.indexOf(settings.musicChoice),
+                    onSelect = { onSettingsChange(settings.copy(musicChoice = MusicChoice.entries[it])) },
+                )
+                VolumeRow(R.string.settings_music_volume, settings.musicVolume) { onSettingsChange(settings.copy(musicVolume = it)) }
+            }
 
             Head(R.string.settings_pro_row)
             if (pro.isPro) {
@@ -380,6 +408,57 @@ private fun WalkVoicePicker(selected: WalkVoice, previewable: Set<WalkVoice>, on
             }
             Hairline()
         }
+    }
+}
+
+/** Radio list for a sound choice (same look as the walk-voice picker, without the preview button). */
+@Composable
+private fun SoundChoiceRows(title: Int, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    val c = IwtTheme.colors
+    Text(
+        stringResource(title),
+        style = TextStyle(fontFamily = IwtSans, fontSize = 16.sp, color = c.ink),
+        modifier = Modifier.padding(top = 10.dp, bottom = 2.dp).semantics { heading() },
+    )
+    options.forEachIndexed { i, name ->
+        Column {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    .selectable(selected = i == selected, role = Role.RadioButton, onClick = { onSelect(i) })
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                RadioButton(
+                    selected = i == selected,
+                    onClick = null,
+                    colors = RadioButtonDefaults.colors(selectedColor = c.red, unselectedColor = c.muted),
+                )
+                Text(name, style = TextStyle(fontFamily = IwtSans, fontSize = 16.sp, color = c.ink))
+            }
+            Hairline()
+        }
+    }
+}
+
+/** Volume slider row. [onLive] follows the finger; the value is saved when the finger lifts. */
+@Composable
+private fun VolumeRow(label: Int, value: Float, onLive: (Float) -> Unit = {}, onCommit: (Float) -> Unit) {
+    val c = IwtTheme.colors
+    var local by remember(value) { mutableStateOf(value) }
+    val title = stringResource(label)
+    Column {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, style = TextStyle(fontFamily = IwtSans, fontSize = 16.sp, color = c.ink), modifier = Modifier.weight(0.45f))
+            Slider(
+                value = local,
+                onValueChange = { local = it; onLive(it) },
+                onValueChangeFinished = { onCommit(local) },
+                modifier = Modifier.weight(0.55f).semantics { contentDescription = title },
+                colors = SliderDefaults.colors(thumbColor = c.red, activeTrackColor = c.red, inactiveTrackColor = c.line2),
+            )
+        }
+        Hairline()
     }
 }
 

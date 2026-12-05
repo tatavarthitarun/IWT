@@ -51,6 +51,8 @@ class AudioManager() {
      */
     private fun playTone(toneType: Int) {
         try {
+            // The beep uses the music stream; tell the other-audio watcher it is ours.
+            com.tatav.iwt.sound.OtherAudioMonitor.noteOwnSound(1_500)
             toneGenerator?.startTone(toneType, 200) // 200ms duration
         } catch (e: Exception) {
             Log.e(TAG, "Error playing tone: ${e.message}")

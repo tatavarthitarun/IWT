@@ -442,4 +442,18 @@
     <string name="settings_walk_voice_phone">Phone voice</string>
     <string name="settings_walk_voice_phone_sub">Your phone\'s text-to-speech</string>
     <string name="settings_walk_voice_preview">Hear %1$s</string>
+    <!-- Sounds: ambient + walk music -->
+    <string name="settings_head_sounds">SOUNDS</string>
+    <string name="settings_sounds_note">Turns off by itself when another app is playing audio</string>
+    <string name="settings_ambient">Ambient sound</string>
+    <string name="settings_ambient_sub">A faint flute while the app is open</string>
+    <string name="settings_ambient_choice">Ambient sound choice</string>
+    <string name="settings_ambient_volume">Volume</string>
+    <string name="settings_music">Walk music</string>
+    <string name="settings_music_sub">Calm music for slow phases, livelier for fast ones</string>
+    <string name="settings_music_choice">Walk music choice</string>
+    <string name="settings_music_volume">Volume</string>
+    <string name="settings_flute_shakuhachi">Shakuhachi (Japanese bamboo flute)</string>
+    <string name="settings_flute_bansuri">Bansuri (Indian bamboo flute)</string>
+    <string name="settings_music_bamboo">Bamboo flute</string>
 </resources>

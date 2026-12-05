@@ -103,6 +103,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.SharingStarted
@@ -176,6 +177,13 @@ import com.tatav.iwt.workout.Phase
 import com.tatav.iwt.workout.WorkoutEngine
 import com.tatav.iwt.workout.WorkoutPlan
 import com.tatav.iwt.workout.WorkoutResult
+import androidx.lifecycle.lifecycleScope
+import com.tatav.iwt.sound.AmbientChoice
+import com.tatav.iwt.sound.AmbientConfig
+import com.tatav.iwt.sound.AmbientPlayer
+import com.tatav.iwt.sound.MusicChoice
+import com.tatav.iwt.sound.SoundDefaults
+import com.tatav.iwt.sound.clampVolume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -185,6 +193,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -208,6 +217,12 @@ private val HALFWAY_CALL = booleanPreferencesKey("voice_halfway")
 private val FINAL_COUNTDOWN = booleanPreferencesKey("voice_final_countdown")
 private val ENCOURAGEMENT = booleanPreferencesKey("voice_encouragement")
 private val WALK_VOICE = stringPreferencesKey("walk_voice")
+private val AMBIENT_ENABLED = booleanPreferencesKey("ambient_enabled")
+private val AMBIENT_VOLUME = floatPreferencesKey("ambient_volume")
+private val AMBIENT_CHOICE = stringPreferencesKey("ambient_choice")
+private val MUSIC_ENABLED = booleanPreferencesKey("music_enabled")
+private val MUSIC_VOLUME = floatPreferencesKey("music_volume")
+private val MUSIC_CHOICE = stringPreferencesKey("music_choice")
 private val LAST_GATE_SHOWN = intPreferencesKey("last_gate_shown") // legacy: gates up to this number are done
 private val GATES_QUEUED = stringPreferencesKey("gates_queued")   // every gate ever earned and queued, e.g. "1,2"
 private val GATES_INITIALIZED = booleanPreferencesKey("gates_initialized") // gate system has looked at this device's history once
@@ -239,6 +254,12 @@ suspend fun loadSettings(context: Context): AppSettings {
         finalCountdown = prefs[FINAL_COUNTDOWN] ?: true,
         encouragement = prefs[ENCOURAGEMENT] ?: true,
         walkVoice = WalkVoice.fromKey(prefs[WALK_VOICE]),
+        ambientEnabled = prefs[AMBIENT_ENABLED] ?: true,
+        ambientVolume = clampVolume(prefs[AMBIENT_VOLUME] ?: SoundDefaults.AMBIENT_VOLUME),
+        ambientChoice = AmbientChoice.fromKey(prefs[AMBIENT_CHOICE]),
+        musicEnabled = prefs[MUSIC_ENABLED] ?: true,
+        musicVolume = clampVolume(prefs[MUSIC_VOLUME] ?: SoundDefaults.MUSIC_VOLUME),
+        musicChoice = MusicChoice.fromKey(prefs[MUSIC_CHOICE]),
     )
 }
 
@@ -261,6 +282,12 @@ suspend fun saveSettings(context: Context, settings: AppSettings) {
         prefs[FINAL_COUNTDOWN] = settings.finalCountdown
         prefs[ENCOURAGEMENT] = settings.encouragement
         prefs[WALK_VOICE] = settings.walkVoice.storageKey
+        prefs[AMBIENT_ENABLED] = settings.ambientEnabled
+        prefs[AMBIENT_VOLUME] = clampVolume(settings.ambientVolume)
+        prefs[AMBIENT_CHOICE] = settings.ambientChoice.storageKey
+        prefs[MUSIC_ENABLED] = settings.musicEnabled
+        prefs[MUSIC_VOLUME] = clampVolume(settings.musicVolume)
+        prefs[MUSIC_CHOICE] = settings.musicChoice.storageKey
     }
 }
 
@@ -530,8 +557,20 @@ open class IwtActivity : AppCompatActivity() {
      * The launcher icon follows Pro, but switching it makes Android close the screen that was started from the
      * old icon. So it only happens when the app has gone to the background, and never during a walk.
      */
+    override fun onStart() {
+        super.onStart()
+        // Ambient sound lives while the app is on screen. Read the saved choice first so a switched-off sound never blips.
+        AmbientPlayer.setForeground(this, true)
+        lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) { loadSettings(applicationContext) }
+            AmbientPlayer.configure(applicationContext, saved.ambientConfig())
+        }
+    }
+
     override fun onStop() {
         super.onStop()
+        // A rotation or theme change restarts the Activity; keep the sound going through that.
+        if (!isChangingConfigurations) AmbientPlayer.setForeground(this, false)
         val pro = (application as IwtApplication).proRepository
         val walking = WorkoutEngine.shared.state.value.status.let { it == EngineStatus.RUNNING || it == EngineStatus.PAUSED }
         if (!isChangingConfigurations && pro.ready.value && !walking) {
@@ -860,6 +899,8 @@ class WorkoutViewModel(
                             slowMin = ds.slowMin, fastMin = ds.fastMin,
                             halfwayCall = ds.halfwayCall, finalCountdown = ds.finalCountdown, encouragement = ds.encouragement,
                             walkVoice = ds.walkVoice,
+                            ambientEnabled = ds.ambientEnabled, ambientVolume = ds.ambientVolume, ambientChoice = ds.ambientChoice,
+                            musicEnabled = ds.musicEnabled, musicVolume = ds.musicVolume, musicChoice = ds.musicChoice,
                         )
                         _settings.value = appSettings
                         Log.d("Settings", "Loaded settings from database: $appSettings")
@@ -1031,6 +1072,8 @@ class WorkoutViewModel(
 
     fun updateSettings(newSettings: AppSettings) {
         _settings.value = newSettings
+        // Ambient sound reacts at once (fades in/out); walk music is read when the next walk starts.
+        context?.let { AmbientPlayer.configure(it, newSettings.ambientConfig()) }
         
         // Save settings to both DataStore and database
         context?.let { ctx ->
@@ -2050,7 +2093,16 @@ data class AppSettings(
     val encouragement: Boolean = true,
     /** Who speaks the cues: a recorded voice (free) or the phone's own. DataStore only. */
     val walkVoice: WalkVoice = WalkVoice.DEFAULT,
-)
+    /** Ambient sound (while the app is open) and walk music (during a walk). All on by default. DataStore only. */
+    val ambientEnabled: Boolean = true,
+    val ambientVolume: Float = SoundDefaults.AMBIENT_VOLUME,
+    val ambientChoice: AmbientChoice = AmbientChoice.DEFAULT,
+    val musicEnabled: Boolean = true,
+    val musicVolume: Float = SoundDefaults.MUSIC_VOLUME,
+    val musicChoice: MusicChoice = MusicChoice.DEFAULT,
+) {
+    fun ambientConfig() = AmbientConfig(ambientEnabled, ambientChoice, ambientVolume)
+}
 
 @Composable
 fun SettingsDialog(

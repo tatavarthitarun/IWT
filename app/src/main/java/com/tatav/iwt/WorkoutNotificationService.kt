@@ -16,6 +16,8 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.tatav.iwt.i18n.AppLanguage
+import com.tatav.iwt.sound.WalkMusic
+import com.tatav.iwt.sound.trackFor
 import com.tatav.iwt.workout.Cue
 import com.tatav.iwt.workout.CueSpeaker
 import com.tatav.iwt.workout.WalkVoice
@@ -33,6 +35,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /**
@@ -60,6 +63,11 @@ class WorkoutNotificationService : Service() {
     private lateinit var uiContext: Context
     private var wakeLock: PowerManager.WakeLock? = null
     private var lastNotificationKey: Any? = null
+    /** Walk music for the current walk (null when switched off or not started yet). */
+    private var music: WalkMusic? = null
+    private var musicLoading = false
+    /** Music that is fading out after the walk; kept so the service waits for it and releases it. */
+    private var finishingMusic: WalkMusic? = null
 
     companion object {
         private const val TAG = "WalkService"
@@ -115,7 +123,44 @@ class WorkoutNotificationService : Service() {
         return START_NOT_STICKY
     }
 
+    /** Create the walk music once per walk, using the saved Sounds settings (one small DataStore read). */
+    private fun ensureMusic() {
+        if (music != null || musicLoading) return
+        musicLoading = true
+        scope.launch {
+            val settings = try { withContext(Dispatchers.IO) { loadSettings(this@WorkoutNotificationService) } } catch (e: Exception) { null }
+            musicLoading = false
+            val status = engine.state.value.status
+            if (settings != null && settings.musicEnabled && music == null &&
+                (status == EngineStatus.RUNNING || status == EngineStatus.PAUSED)
+            ) {
+                music = WalkMusic(this@WorkoutNotificationService, settings.musicChoice, settings.musicVolume).also { m ->
+                    engine.state.value.let { st ->
+                        st.phase?.let { m.setTrack(trackFor(it.kind)) }
+                        m.setRunning(st.status == EngineStatus.RUNNING)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun endMusic() {
+        val m = music ?: return
+        music = null
+        finishingMusic = m
+        m.finish()
+    }
+
     private fun onState(s: EngineState) {
+        if (s.status == EngineStatus.RUNNING || s.status == EngineStatus.PAUSED) {
+            ensureMusic()
+            music?.let { m ->
+                s.phase?.let { m.setTrack(trackFor(it.kind)) }
+                m.setRunning(s.status == EngineStatus.RUNNING)
+            }
+        } else {
+            endMusic()
+        }
         when (s.status) {
             EngineStatus.RUNNING -> {
                 stopJob?.cancel(); stopJob = null
@@ -195,7 +240,7 @@ class WorkoutNotificationService : Service() {
         stopJob = scope.launch {
             delay(600)
             var waited = 0
-            while (speaker?.isSpeaking == true && waited < 8000) { delay(250); waited += 250 }
+            while ((speaker?.isSpeaking == true || finishingMusic?.isFinishing == true) && waited < 8000) { delay(250); waited += 250 }
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
@@ -206,6 +251,8 @@ class WorkoutNotificationService : Service() {
         releaseWakeLock()
         speaker?.shutdown()
         speaker = null
+        music?.release(); music = null
+        finishingMusic?.release(); finishingMusic = null
         tones.release()
         super.onDestroy()
     }

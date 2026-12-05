@@ -8,6 +8,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import com.tatav.iwt.i18n.AppLanguage
+import com.tatav.iwt.sound.CueDucker
 import com.tatav.iwt.workout.CueId
 import com.tatav.iwt.workout.CuePriority
 import com.tatav.iwt.workout.CueSpeaker
@@ -45,14 +46,22 @@ class TtsCueSpeaker(private val context: Context, private val appContext: Contex
         Log.i(AppLanguage.LOG_TAG, "walk voice: ${choice.locale.toLanguageTag()} missing=${choice.missing}")
         t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
-            override fun onDone(utteranceId: String?) = abandonFocus()
+            override fun onDone(utteranceId: String?) = finished(utteranceId)
             @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?) = abandonFocus()
-            override fun onError(utteranceId: String?, errorCode: Int) = abandonFocus()
+            override fun onError(utteranceId: String?) = finished(utteranceId)
+            override fun onError(utteranceId: String?, errorCode: Int) = finished(utteranceId)
         })
         ready = true
         // The first cue ("Walk started") usually arrives before TTS is ready; say it now.
         pending?.let { pending = null; speak(it) }
+    }
+
+    /** Id of the sentence being spoken; an interrupted older sentence must not un-duck the newer one. */
+    @Volatile private var currentUtterance: String? = null
+
+    private fun finished(utteranceId: String?) {
+        abandonFocus()
+        if (utteranceId == currentUtterance) CueDucker.end()
     }
 
     override fun speak(cue: SpokenCue) {
@@ -64,13 +73,17 @@ class TtsCueSpeaker(private val context: Context, private val appContext: Contex
         if (cue.priority == CuePriority.LOW && t.isSpeaking) return
         requestFocus()
         // FLUSH: a new phase must be said on time, not after an old sentence.
-        t.speak(textFor(cueContext, cue), TextToSpeech.QUEUE_FLUSH, null, "cue-${SystemClock.elapsedRealtime()}")
+        val id = "cue-${SystemClock.elapsedRealtime()}"
+        currentUtterance = id
+        CueDucker.begin(DUCK_SAFETY_MS) // our own ambient/music duck until onDone
+        t.speak(textFor(cueContext, cue), TextToSpeech.QUEUE_FLUSH, null, id)
     }
 
-    override fun stop() { tts?.stop() }
+    override fun stop() { tts?.stop(); CueDucker.end() }
 
     override fun shutdown() {
         abandonFocus()
+        CueDucker.end()
         tts?.stop()
         tts?.shutdown()
         tts = null
@@ -97,6 +110,7 @@ class TtsCueSpeaker(private val context: Context, private val appContext: Contex
 
     companion object {
         private const val TAG = "WalkVoice"
+        private const val DUCK_SAFETY_MS = 12_000L
 
         fun phaseName(ctx: Context, id: CueId): String = ctx.getString(
             when (id) {

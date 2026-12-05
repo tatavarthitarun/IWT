@@ -11,6 +11,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import com.tatav.iwt.i18n.AppLanguage
+import com.tatav.iwt.sound.CueDucker
 import com.tatav.iwt.workout.CuePriority
 import com.tatav.iwt.workout.CueSpeaker
 import com.tatav.iwt.workout.SpokenCue
@@ -148,6 +149,7 @@ class ClipCueSpeaker(
         if (stream == 0) { abandonFocus(); speakWithPhoneVoice(cue); return }
         currentStream = stream
         playingUntilMs = SystemClock.elapsedRealtime() + clip.durationMs
+        CueDucker.begin(clip.durationMs + FOCUS_TAIL_MS) // our own ambient/music duck under the voice
         main.removeCallbacks(abandonRunnable)
         main.postDelayed(abandonRunnable, clip.durationMs + FOCUS_TAIL_MS)
     }
@@ -162,6 +164,7 @@ class ClipCueSpeaker(
         currentStream = 0
         playingUntilMs = 0L
         main.removeCallbacks(abandonRunnable)
+        CueDucker.end()
         if (fallbackUsed) fallback.stop()
     }
 
