@@ -152,8 +152,9 @@ class IntervalPresetTest {
     fun freeTierKeepsClassicAndQuickLengths() {
         assertEquals(WalkSetup(45, 3, 3, true, true), WalkSetup(45, 2, 5, true, true).forTier(isPro = false))
         assertEquals(30, WalkSetup(35, 3, 3).forTier(isPro = false).durationMin)
-        assertEquals(6, WalkSetup(6, 3, 3).forTier(isPro = false, debugBuild = true).durationMin)
-        assertEquals(30, WalkSetup(6, 3, 3).forTier(isPro = false, debugBuild = false).durationMin)
+        assertEquals(WalkSetup(2, 1, 1), WalkSetup(2, 3, 3).forTier(isPro = false, debugBuild = true))
+        assertEquals(WalkSetup(2, 1, 1), WalkSetup(2, 4, 2).forTier(isPro = true, debugBuild = true))
+        assertEquals(30, WalkSetup(2, 3, 3).forTier(isPro = false, debugBuild = false).durationMin)
     }
 
     @Test

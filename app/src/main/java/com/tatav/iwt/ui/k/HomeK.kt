@@ -393,8 +393,8 @@ private fun PlanLine(rounds: Int, slowMin: Int, fastMin: Int) {
 }
 
 private val DURATIONS = listOf(20, 30, 45)
-/** Debug builds also get a 6-minute test walk (1 slow + 1 fast). */
-private const val TEST_DURATION = 6
+/** Debug builds also get a 2-minute test walk (1 slow + 1 fast). */
+private const val TEST_DURATION = com.tatav.iwt.workout.IntervalPresets.TEST_TOTAL
 
 private fun isDebuggableBuild(context: android.content.Context): Boolean =
     (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0

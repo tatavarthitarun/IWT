@@ -32,17 +32,19 @@ data class WalkSetup(
     val isClassic: Boolean get() = slowMin == WorkoutPlan.DEFAULT_INTERVAL_MIN && fastMin == WorkoutPlan.DEFAULT_INTERVAL_MIN
 
     /**
-     * What this person is allowed to walk. Free: 3 min slow / 3 min fast and 20, 30 or 45 minutes (plus 6 in debug builds).
+     * What this person is allowed to walk. Free: 3 min slow / 3 min fast and 20, 30 or 45 minutes. Debug builds also have a 2-minute test walk (1 slow + 1 fast).
      * Pro: the ranges of [IntervalPresets]. Used when Pro lapses so a saved custom walk quietly becomes a classic one.
      */
     fun forTier(isPro: Boolean, debugBuild: Boolean = false): WalkSetup {
+        if (debugBuild && durationMin == IntervalPresets.TEST_TOTAL) {
+            return copy(slowMin = IntervalPresets.TEST_PART, fastMin = IntervalPresets.TEST_PART)
+        }
         if (!isPro) {
             val ok = durationMin in IntervalPresets.QUICK_TOTALS || (debugBuild && durationMin == IntervalPresets.TEST_TOTAL)
             return copy(durationMin = if (ok) durationMin else 30, slowMin = 3, fastMin = 3)
         }
-        val total = if (debugBuild && durationMin == IntervalPresets.TEST_TOTAL) durationMin else IntervalPresets.snapTotal(durationMin)
         return copy(
-            durationMin = total,
+            durationMin = IntervalPresets.snapTotal(durationMin),
             slowMin = slowMin.coerceIn(IntervalPresets.MIN_PART, IntervalPresets.MAX_PART),
             fastMin = fastMin.coerceIn(IntervalPresets.MIN_PART, IntervalPresets.MAX_PART),
         )
@@ -57,7 +59,9 @@ object IntervalPresets {
     const val MIN_TOTAL = 10
     const val MAX_TOTAL = 60
     const val TOTAL_STEP = 5
-    const val TEST_TOTAL = 6
+    /** Debug-only quick test walk: 2 minutes, 1 slow + 1 fast. */
+    const val TEST_TOTAL = 2
+    const val TEST_PART = 1
     val QUICK_TOTALS = listOf(20, 30, 45)
 
     /** Nearest allowed session length: 10 to 60 in steps of 5. */
