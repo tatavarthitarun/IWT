@@ -28,8 +28,8 @@ android {
         applicationId = "com.tatav.iwt"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "2026.03.01"
+        versionCode = 7
+        versionName = "2026.12.06"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
