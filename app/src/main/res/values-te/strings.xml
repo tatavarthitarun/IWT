@@ -452,4 +452,25 @@
     <string name="pro_head_themes">ప్రో థీమ్‌లు</string>
     <string name="pro_not_now">ఇప్పుడు కాదు</string>
     <string name="report_locked_cta">మీ వారపు నివేదిక చూడండి</string>
+    <!-- Sounds page (design B, three seals) -->
+    <string name="sounds_note_seals">సీల్‌ను నొక్కి ఆన్ లేదా ఆఫ్ చేయండి · మరో యాప్‌లో ఆడియో వస్తే ఇది దానంతట అదే ఆగిపోతుంది</string>
+    <string name="sounds_seal_voice">వాయిస్</string>
+    <string name="sounds_seal_ambient">నేపథ్యం</string>
+    <string name="sounds_seal_music">సంగీతం</string>
+    <string name="sounds_sub_off">ఆఫ్</string>
+    <string name="sounds_chip_phone">ఫోన్</string>
+    <string name="sounds_chip_shakuhachi">షకుహాచి</string>
+    <string name="sounds_chip_bansuri">వేణువు</string>
+    <string name="sounds_also_say">ఇవి కూడా చెప్పు</string>
+    <string name="sounds_chip_halfway">సగం దూరం</string>
+    <string name="sounds_chip_countdown">3·2·1</string>
+    <string name="sounds_chip_cheers">ప్రోత్సాహం</string>
+    <string name="sounds_panel_off">ఆఫ్ — ఆన్ చేయడానికి సీల్‌ను నొక్కండి</string>
+    <string name="sounds_music_hint">నెమ్మది దశల్లో ప్రశాంతంగా, వేగ దశల్లో ఉత్సాహంగా</string>
+    <string name="sounds_seal_action_on">ఆన్ చేయి</string>
+    <string name="sounds_seal_action_off">ఆఫ్ చేయి</string>
+    <string name="sounds_seal_selected">ఎంచుకున్నది</string>
+    <string name="sounds_announce_on">%1$s ఆన్</string>
+    <string name="sounds_announce_off">%1$s ఆఫ్</string>
+    <string name="sounds_volume_desc">%1$s వాల్యూమ్</string>
 </resources>

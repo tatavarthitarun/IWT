@@ -509,4 +509,25 @@
     <string name="legal_t_b_changes" translatable="false">We may update these terms. The new version will appear here with a new date at the top. If you keep using IWT after a change, the new terms apply.</string>
     <string name="legal_t_h_law" translatable="false">Governing law</string>
     <string name="legal_t_b_law" translatable="false">These terms follow the laws of India, and any dispute belongs to the courts of India.</string>
+    <!-- Sounds page (design B, three seals) -->
+    <string name="sounds_note_seals">Tap a seal to turn it on or off · turns off by itself when another app plays audio</string>
+    <string name="sounds_seal_voice">Voice</string>
+    <string name="sounds_seal_ambient">Ambient</string>
+    <string name="sounds_seal_music">Music</string>
+    <string name="sounds_sub_off">off</string>
+    <string name="sounds_chip_phone">Phone</string>
+    <string name="sounds_chip_shakuhachi">Shakuhachi</string>
+    <string name="sounds_chip_bansuri">Bansuri</string>
+    <string name="sounds_also_say">Also say</string>
+    <string name="sounds_chip_halfway">Halfway</string>
+    <string name="sounds_chip_countdown">3·2·1</string>
+    <string name="sounds_chip_cheers">Cheers</string>
+    <string name="sounds_panel_off">Off — tap the seal to turn on</string>
+    <string name="sounds_music_hint">Calm for slow phases, livelier for fast</string>
+    <string name="sounds_seal_action_on">Turn on</string>
+    <string name="sounds_seal_action_off">Turn off</string>
+    <string name="sounds_seal_selected">Selected</string>
+    <string name="sounds_announce_on">%1$s on</string>
+    <string name="sounds_announce_off">%1$s off</string>
+    <string name="sounds_volume_desc">%1$s volume</string>
 </resources>

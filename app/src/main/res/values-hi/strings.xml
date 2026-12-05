@@ -452,4 +452,25 @@
     <string name="pro_head_themes">प्रो थीम</string>
     <string name="pro_not_now">अभी नहीं</string>
     <string name="report_locked_cta">अपनी साप्ताहिक रिपोर्ट देखें</string>
+    <!-- Sounds page (design B, three seals) -->
+    <string name="sounds_note_seals">किसी सील को छूकर चालू या बंद करें · किसी और ऐप में आवाज़ चलते ही यह अपने आप बंद हो जाती है</string>
+    <string name="sounds_seal_voice">आवाज़</string>
+    <string name="sounds_seal_ambient">पृष्ठभूमि</string>
+    <string name="sounds_seal_music">संगीत</string>
+    <string name="sounds_sub_off">बंद</string>
+    <string name="sounds_chip_phone">फ़ोन</string>
+    <string name="sounds_chip_shakuhachi">शकुहाची</string>
+    <string name="sounds_chip_bansuri">बांसुरी</string>
+    <string name="sounds_also_say">यह भी बोलें</string>
+    <string name="sounds_chip_halfway">आधा रास्ता</string>
+    <string name="sounds_chip_countdown">3·2·1</string>
+    <string name="sounds_chip_cheers">हौसला</string>
+    <string name="sounds_panel_off">बंद — चालू करने के लिए सील छुएँ</string>
+    <string name="sounds_music_hint">धीमे चरणों में शांत, तेज़ चरणों में जोशीला</string>
+    <string name="sounds_seal_action_on">चालू करें</string>
+    <string name="sounds_seal_action_off">बंद करें</string>
+    <string name="sounds_seal_selected">चुना हुआ</string>
+    <string name="sounds_announce_on">%1$s चालू</string>
+    <string name="sounds_announce_off">%1$s बंद</string>
+    <string name="sounds_volume_desc">%1$s की आवाज़</string>
 </resources>

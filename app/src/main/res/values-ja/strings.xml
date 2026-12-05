@@ -445,4 +445,25 @@
     <string name="pro_head_themes">PROテーマ</string>
     <string name="pro_not_now">今はしない</string>
     <string name="report_locked_cta">週間レポートを見る</string>
+    <!-- Sounds page (design B, three seals) -->
+    <string name="sounds_note_seals">印をタップでオン・オフ · ほかのアプリが音を出すと自動で止まります</string>
+    <string name="sounds_seal_voice">音声</string>
+    <string name="sounds_seal_ambient">環境音</string>
+    <string name="sounds_seal_music">音楽</string>
+    <string name="sounds_sub_off">オフ</string>
+    <string name="sounds_chip_phone">スマホ</string>
+    <string name="sounds_chip_shakuhachi">尺八</string>
+    <string name="sounds_chip_bansuri">バンスリ</string>
+    <string name="sounds_also_say">いっしょに言う</string>
+    <string name="sounds_chip_halfway">半分</string>
+    <string name="sounds_chip_countdown">3·2·1</string>
+    <string name="sounds_chip_cheers">はげまし</string>
+    <string name="sounds_panel_off">オフ — 印をタップしてオンにします</string>
+    <string name="sounds_music_hint">ゆっくりは穏やかに、速歩きは軽快に</string>
+    <string name="sounds_seal_action_on">オンにする</string>
+    <string name="sounds_seal_action_off">オフにする</string>
+    <string name="sounds_seal_selected">選択中</string>
+    <string name="sounds_announce_on">%1$sをオン</string>
+    <string name="sounds_announce_off">%1$sをオフ</string>
+    <string name="sounds_volume_desc">%1$sの音量</string>
 </resources>
