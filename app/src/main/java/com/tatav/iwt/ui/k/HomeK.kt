@@ -1,6 +1,25 @@
 package com.tatav.iwt.ui.k
 
 import com.tatav.iwt.ui.theme.iwtSpacing
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.unit.IntOffset
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -89,6 +108,8 @@ data class HomeKState(
     val plan: PlanCardState? = null,
     /** Pro, Monday or Tuesday, last week had walks and the card was not hidden. */
     val weekly: WeeklyCardState? = null,
+    /** True until the first read of saved walks is done: stats and week dots show a soft placeholder. */
+    val loading: Boolean = false,
 )
 
 /** Everything the Home screen can open or change besides starting a walk. All default to no-ops so previews stay short. */
@@ -115,8 +136,10 @@ fun HomeK(
     onOpenPaywall: () -> Unit = {},
     onOpenPresets: () -> Unit = {},
     onOpenPlans: () -> Unit = {},
+    motion: HomeMotion = HomeMotion.None,
 ) {
     val ui by viewModel.uiState.collectAsState()
+    val statsLoaded by viewModel.statsLoaded.collectAsState()
     val settings by viewModel.settings.collectAsState()
     val summary by viewModel.walkSummary.collectAsState()
     val presets by viewModel.presets.collectAsState()
@@ -167,9 +190,11 @@ fun HomeK(
         presets = presets,
         plan = planCard,
         weekly = weekly,
+        loading = !statsLoaded,
     )
     HomeKContent(
         state = state,
+        motion = motion,
         onDurationChange = { viewModel.updateSettings(settings.copy(workoutDuration = it)) },
         onStartWalk = onStartWalk,
         onShowHistory = onShowHistory,
@@ -198,6 +223,7 @@ fun HomeKContent(
     /** Free users: a small banner pinned under the scrolling content. Takes no space when empty. */
     adSlot: @Composable () -> Unit = {},
     actions: HomeActions = HomeActions(),
+    motion: HomeMotion = HomeMotion.None,
 ) {
     val c = IwtTheme.colors
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding()) {
@@ -209,7 +235,7 @@ fun HomeKContent(
         Header(state, onShowHistory, onShowSettings)
         Hairline()
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            MinutesRing(state.durationMin)
+            MinutesRing(state.durationMin, motion.ring)
             PlanLine(state.rounds, state.slowMin, state.fastMin)
             var picker by remember { mutableStateOf(false) }
             val matched = matchedPreset(state.setup, state.presets)
@@ -242,8 +268,8 @@ fun HomeKContent(
         Hairline()
         state.weekly?.let { WeeklyHomeCard(it, actions.onOpenReport, actions.onDismissReport) }
         state.plan?.let { PlanCard(it, state.durationMin, actions.onOpenPlans, actions.onUsePlanLength) }
-        WeekSection(state)
-        StatsRow(state)
+        LoadGateBox(state.loading) { WeekSection(state, motion.sun) }
+        LoadGateBox(state.loading) { StatsRow(state) }
     }
     adSlot()
     }
@@ -298,9 +324,11 @@ private fun HeaderIcon(description: String, onClick: () -> Unit, draw: androidx.
 }
 
 @Composable
-private fun MinutesRing(minutes: Int) {
+private fun MinutesRing(minutes: Int, ringModifier: Modifier = Modifier) {
     val c = IwtTheme.colors
-    Box(Modifier.size(220.dp), contentAlignment = Alignment.Center) {
+    val reduceMotion = rememberReduceMotion()
+    // shared-element modifier first, so the ring can grow into the Walk timer ring
+    Box(ringModifier.size(220.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(220.dp)) {
             val centre = Offset(size.width / 2, size.height / 2)
             val r = 104.dp.toPx()
@@ -309,7 +337,23 @@ private fun MinutesRing(minutes: Int) {
             drawCircle(c.red, radius = 9.dp.toPx(), center = Offset(centre.x, centre.y - r))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(minutes.toString(), style = IwtTheme.styles.homeMinutes.copy(color = c.ink))
+            val numberStyle = IwtTheme.styles.homeMinutes.copy(color = c.ink)
+            if (reduceMotion) {
+                Text(minutes.toString(), style = numberStyle)
+            } else {
+                // the number rolls: up when it grows, down when it shrinks
+                AnimatedContent(
+                    targetState = minutes,
+                    transitionSpec = {
+                        val up = targetState > initialState
+                        val slide = tween<IntOffset>(MOTION_SCREEN_MS, easing = CalmEasing)
+                        val fade = tween<Float>(MOTION_SCREEN_MS, easing = CalmEasing)
+                        (slideInVertically(slide) { h -> if (up) h / 2 else -h / 2 } + fadeIn(fade)) togetherWith
+                            (slideOutVertically(slide) { h -> if (up) -h / 2 else h / 2 } + fadeOut(fade))
+                    },
+                    label = "minutesRoll",
+                ) { m -> Text(m.toString(), style = numberStyle) }
+            }
             Text(
                 stringResource(R.string.home_minutes_label).uppercase(),
                 style = IwtTheme.styles.capsLabel.copy(fontSize = 13.sp, letterSpacing = iwtSpacing(3.sp), color = c.muted),
@@ -362,58 +406,79 @@ data class OwnSegment(val label: String, val showPro: Boolean, val selected: Boo
 internal fun DurationPicker(selected: Int, onSelect: (Int) -> Unit, own: OwnSegment? = null) {
     val c = IwtTheme.colors
     val context = androidx.compose.ui.platform.LocalContext.current
+    val reduceMotion = rememberReduceMotion()
     val base = remember { if (isDebuggableBuild(context)) listOf(TEST_DURATION) + DURATIONS else DURATIONS }
     val ownOn = own?.selected == true
     // A Pro length such as 35 minutes shows up as its own highlighted segment (not while "Own" already stands for it).
     val durations = if (selected in base || ownOn) base else (base + selected).sorted()
-    Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(IwtCorners.button).border(1.dp, c.line, IwtCorners.button).padding(1.dp),
-    ) {
-        durations.forEachIndexed { i, minutes ->
-            val isSelected = minutes == selected && !ownOn
-            val desc = stringResource(R.string.home_duration_desc, minutes)
+    val selectedIndex = if (ownOn) durations.size else durations.indexOf(selected)
+
+    // Where each segment sits inside the row, so one indicator can glide to the chosen one.
+    val slots = remember(durations.size, own != null) { mutableStateMapOf<Int, IntOffset>() } // x to width
+    val target = slots[selectedIndex]
+    val glide = rememberGlide(target, reduceMotion)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+
+    Box(Modifier.fillMaxWidth().clip(IwtCorners.button).border(1.dp, c.line, IwtCorners.button).padding(1.dp)) {
+        if (glide.placed && target != null) {
             Box(
-                Modifier.weight(1f).height(46.dp)
-                    .background(if (isSelected) c.selected else androidx.compose.ui.graphics.Color.Transparent)
-                    .semantics { contentDescription = desc }
-                    .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(minutes) }),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        minutes.toString(),
-                        style = TextStyle(
-                            fontFamily = IwtSans, fontSize = 16.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (isSelected) c.onSelected else c.ink,
-                        ),
-                    )
-                    if (minutes == TEST_DURATION) {
+                Modifier.offset { IntOffset(glide.start.value.roundToInt(), 0) }
+                    .size(with(density) { glide.size.value.toDp() }, 46.dp)
+                    .background(c.selected),
+            )
+        }
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            durations.forEachIndexed { i, minutes ->
+                val isSelected = minutes == selected && !ownOn
+                val desc = stringResource(R.string.home_duration_desc, minutes)
+                val fg by animateColorAsState(if (isSelected) c.onSelected else c.ink, tween(MOTION_SHORT_MS), label = "segFg")
+                val sub by animateColorAsState(if (isSelected) c.onSelected else c.muted, tween(MOTION_SHORT_MS), label = "segSub")
+                Box(
+                    Modifier.weight(1f).height(46.dp)
+                        .background(if (!glide.placed && isSelected) c.selected else androidx.compose.ui.graphics.Color.Transparent)
+                        .onGloballyPositioned { slots[i] = IntOffset(it.positionInParent().x.roundToInt(), it.size.width) }
+                        .semantics { contentDescription = desc }
+                        .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(minutes) }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            stringResource(R.string.home_duration_test),
-                            style = TextStyle(fontFamily = IwtSans, fontSize = 10.sp, color = if (isSelected) c.onSelected else c.muted),
+                            minutes.toString(),
+                            style = TextStyle(
+                                fontFamily = IwtSans, fontSize = 16.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = fg,
+                            ),
                         )
+                        if (minutes == TEST_DURATION) {
+                            Text(
+                                stringResource(R.string.home_duration_test),
+                                style = TextStyle(fontFamily = IwtSans, fontSize = 10.sp, color = sub),
+                            )
+                        }
                     }
                 }
+                if (i < durations.lastIndex || own != null) Box(Modifier.size(1.dp, 46.dp).background(c.line))
             }
-            if (i < durations.lastIndex || own != null) Box(Modifier.size(1.dp, 46.dp).background(c.line))
-        }
-        if (own != null) {
-            Box(
-                Modifier.weight(1.4f).height(46.dp)
-                    .background(if (own.selected) c.selected else androidx.compose.ui.graphics.Color.Transparent)
-                    .semantics { contentDescription = own.description }
-                    .selectable(selected = own.selected, role = Role.RadioButton, onClick = own.onClick)
-                    .padding(horizontal = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        own.label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        style = TextStyle(fontFamily = IwtSans, fontSize = 15.sp, fontWeight = if (own.selected) FontWeight.SemiBold else FontWeight.Medium, color = if (own.selected) c.onSelected else c.ink),
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (own.showPro) ProTag()
+            if (own != null) {
+                val ownFg by animateColorAsState(if (own.selected) c.onSelected else c.ink, tween(MOTION_SHORT_MS), label = "ownFg")
+                Box(
+                    Modifier.weight(1.4f).height(46.dp)
+                        .background(if (!glide.placed && own.selected) c.selected else androidx.compose.ui.graphics.Color.Transparent)
+                        .onGloballyPositioned { slots[durations.size] = IntOffset(it.positionInParent().x.roundToInt(), it.size.width) }
+                        .semantics { contentDescription = own.description }
+                        .selectable(selected = own.selected, role = Role.RadioButton, onClick = own.onClick)
+                        .padding(horizontal = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            own.label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            style = TextStyle(fontFamily = IwtSans, fontSize = 15.sp, fontWeight = if (own.selected) FontWeight.SemiBold else FontWeight.Medium, color = ownFg),
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (own.showPro) ProTag()
+                    }
                 }
             }
         }
@@ -478,9 +543,12 @@ private fun OwnPickerRow(name: String, sub: String, selected: Boolean, desc: Str
 @Composable
 private fun StartButton(onClick: () -> Unit) {
     val c = IwtTheme.colors
+    val source = remember { MutableInteractionSource() }
     Box(
-        Modifier.fillMaxWidth().height(IwtDimens.primaryButtonHeight).clip(IwtCorners.button).background(c.red)
-            .clickable(role = Role.Button, onClick = onClick),
+        Modifier.fillMaxWidth().height(IwtDimens.primaryButtonHeight)
+            .pressScale(source)
+            .clip(IwtCorners.button).background(c.red)
+            .clickable(interactionSource = source, indication = LocalIndication.current, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(stringResource(R.string.home_start_walk), style = TextStyle(fontFamily = IwtSans, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, letterSpacing = iwtSpacing(1.sp), color = c.onRed))
@@ -488,7 +556,7 @@ private fun StartButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun WeekSection(state: HomeKState) {
+private fun WeekSection(state: HomeKState, sunModifier: Modifier = Modifier) {
     val c = IwtTheme.colors
     val dots = remember(state.walkDates, state.today) { weekDotsFor(state.walkDates, state.today) }
     val locale = LocalConfiguration.current.locales[0]
@@ -516,7 +584,8 @@ private fun WeekSection(state: HomeKState) {
                         else -> c.line2
                     }
                     Box(
-                        Modifier.size(14.dp)
+                        // the Finish sun shrinks into today's dot (only when today has a walk)
+                        (if (isToday && walked) sunModifier else Modifier).size(14.dp)
                             .background(if (walked) c.red else androidx.compose.ui.graphics.Color.Transparent, CircleShape)
                             .border(if (isToday) 2.dp else 1.dp, ring, CircleShape),
                     )

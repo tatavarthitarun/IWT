@@ -5,6 +5,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -79,10 +83,14 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 
 /** Walk screen (design K), wired to the engine through the ViewModel. Shown while a walk runs or is paused. */
 @Composable
-fun WalkK(viewModel: WorkoutViewModel, adSlot: @Composable () -> Unit = {}) {
+fun WalkK(viewModel: WorkoutViewModel, adSlot: @Composable () -> Unit = {}, ringModifier: Modifier = Modifier) {
     val engine by viewModel.engineState.collectAsState()
     val settings by viewModel.settings.collectAsState()
-    val state = walkStateOf(engine, settings.voiceEnabled, settings.hapticEnabled) ?: return
+    // While the finish doors close the engine already says "finished": keep drawing the last walk frame.
+    val last = remember { arrayOfNulls<WalkKState>(1) }
+    val live = walkStateOf(engine, settings.voiceEnabled, settings.hapticEnabled)
+    if (live != null) last[0] = live
+    val state = live ?: last[0] ?: return
     val activity = LocalContext.current.findActivity()
     // Back never stops a walk: it just sends the app to the background (the walk keeps running).
     BackHandler { activity?.moveTaskToBack(true) }
@@ -93,6 +101,7 @@ fun WalkK(viewModel: WorkoutViewModel, adSlot: @Composable () -> Unit = {}) {
         onToggleVoice = { viewModel.updateSettings(settings.copy(voiceEnabled = !settings.voiceEnabled)) },
         onToggleBuzz = { viewModel.updateSettings(settings.copy(hapticEnabled = !settings.hapticEnabled)) },
         adSlot = adSlot,
+        ringModifier = ringModifier,
     )
 }
 
@@ -105,22 +114,32 @@ fun WalkKContent(
     onToggleBuzz: () -> Unit,
     /** Free users: a small banner at the very top, far from Pause and End. Takes no space when empty. */
     adSlot: @Composable () -> Unit = {},
+    ringModifier: Modifier = Modifier,
 ) {
     val colors = IwtTheme.colors
-    val p = if (state.isFast) colors.fast else colors.slow
+    val reduceMotion = rememberReduceMotion()
+    // Slow <-> fast, warm up, cool down: colours glide instead of cutting (about 400 ms).
+    val p = animatedPhaseColors(if (state.isFast) colors.fast else colors.slow, reduceMotion)
     var confirmEnd by rememberSaveable { mutableStateOf(false) }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(p.background)) {
         val compact = maxHeight < 660.dp
-        if (state.isFast) {
-            Canvas(Modifier.fillMaxSize()) {
-                val centre = Offset(size.width - 60.dp.toPx(), size.height - 84.dp.toPx())
-                drawCircle(p.line.copy(alpha = 0.35f), 210.dp.toPx(), centre, style = Stroke(1.5.dp.toPx()))
-                drawCircle(p.line.copy(alpha = 0.25f), 160.dp.toPx(), centre, style = Stroke(1.5.dp.toPx()))
+        Crossfade(
+            targetState = state.isFast,
+            modifier = Modifier.fillMaxSize(),
+            animationSpec = if (reduceMotion) snap() else tween(MOTION_PHASE_MS, easing = CalmEasing),
+            label = "phaseMotif",
+        ) { fast ->
+            if (fast) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val centre = Offset(size.width - 60.dp.toPx(), size.height - 84.dp.toPx())
+                    drawCircle(p.line.copy(alpha = 0.35f), 210.dp.toPx(), centre, style = Stroke(1.5.dp.toPx()))
+                    drawCircle(p.line.copy(alpha = 0.25f), 160.dp.toPx(), centre, style = Stroke(1.5.dp.toPx()))
+                }
+            } else {
+                // Stop above the Pause/End buttons so the stalk never crosses them.
+                BambooStalk(Modifier.fillMaxWidth().fillMaxHeight(0.8f).alpha(0.4f), color = p.accent)
             }
-        } else {
-            // Stop above the Pause/End buttons so the stalk never crosses them.
-            BambooStalk(Modifier.fillMaxWidth().fillMaxHeight(0.8f).alpha(0.4f), color = p.accent)
         }
 
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -136,7 +155,7 @@ fun WalkKContent(
             Spacer(Modifier.height(if (compact) 12.dp else 28.dp))
             PhaseTitle(state, p)
             Spacer(Modifier.height(if (compact) 8.dp else 20.dp))
-            Ring(state, p, if (compact) 210.dp else 250.dp)
+            Ring(state, p, if (compact) 210.dp else 250.dp, ringModifier)
             Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val pauseDesc = stringResource(if (state.paused) R.string.walk_resume else R.string.walk_pause)
@@ -236,22 +255,12 @@ private fun CueToggle(
 
 @Composable
 private fun PhaseTitle(state: WalkKState, p: PhaseColors) {
+    val reduceMotion = rememberReduceMotion()
     val word = phaseWord(state.kind)
     val spoken = state.round?.let { stringResource(R.string.walk_a11y_phase_round, word, it, state.totalRounds) }
         ?: stringResource(R.string.walk_a11y_phase, word)
-    val jp = stringResource(when (state.kind) {
-        PhaseKind.SLOW -> R.string.walk_jp_slow
-        PhaseKind.FAST -> R.string.walk_jp_fast
-        PhaseKind.WARM_UP -> R.string.walk_jp_warm_up
-        PhaseKind.COOL_DOWN -> R.string.walk_jp_cool_down
-    })
-    val romaji = stringResource(when (state.kind) {
-        PhaseKind.SLOW -> R.string.walk_rom_slow
-        PhaseKind.FAST -> R.string.walk_rom_fast
-        PhaseKind.WARM_UP -> R.string.walk_rom_warm_up
-        PhaseKind.COOL_DOWN -> R.string.walk_rom_cool_down
-    })
     // Announced politely, and only when the phase changes (this text never changes every second).
+    // The visible words crossfade (about 400 ms); the spoken description is set once on the outer column.
     Column(
         Modifier.semantics(mergeDescendants = true) {
             liveRegion = LiveRegionMode.Polite
@@ -259,20 +268,56 @@ private fun PhaseTitle(state: WalkKState, p: PhaseColors) {
         },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
-            Text(word, style = IwtTheme.styles.phaseWord.copy(color = p.accent))
-            Text(jp, style = IwtTheme.styles.kanjiAccent.copy(color = p.accent), modifier = Modifier.padding(bottom = 8.dp).clearAndSetSemantics { })
+        Crossfade(
+            targetState = state.kind,
+            animationSpec = if (reduceMotion) snap() else tween(MOTION_PHASE_MS, easing = CalmEasing),
+            label = "phaseTitle",
+        ) { kind ->
+            val shownWord = phaseWord(kind)
+            val jp = stringResource(when (kind) {
+                PhaseKind.SLOW -> R.string.walk_jp_slow
+                PhaseKind.FAST -> R.string.walk_jp_fast
+                PhaseKind.WARM_UP -> R.string.walk_jp_warm_up
+                PhaseKind.COOL_DOWN -> R.string.walk_jp_cool_down
+            })
+            val romaji = stringResource(when (kind) {
+                PhaseKind.SLOW -> R.string.walk_rom_slow
+                PhaseKind.FAST -> R.string.walk_rom_fast
+                PhaseKind.WARM_UP -> R.string.walk_rom_warm_up
+                PhaseKind.COOL_DOWN -> R.string.walk_rom_cool_down
+            })
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
+                    Text(shownWord, style = IwtTheme.styles.phaseWord.copy(color = p.accent))
+                    Text(jp, style = IwtTheme.styles.kanjiAccent.copy(color = p.accent), modifier = Modifier.padding(bottom = 8.dp).clearAndSetSemantics { })
+                }
+                Text(
+                    romaji,
+                    style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, letterSpacing = iwtSpacing(1.sp), color = p.text.copy(alpha = 0.8f)),
+                    modifier = Modifier.clearAndSetSemantics { },
+                )
+            }
         }
-        Text(
-            romaji,
-            style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, letterSpacing = iwtSpacing(1.sp), color = p.text.copy(alpha = 0.8f)),
-            modifier = Modifier.clearAndSetSemantics { },
-        )
     }
 }
 
+/** Phase colours that glide to the new phase's colours (instant for reduce motion). */
 @Composable
-private fun Ring(state: WalkKState, p: PhaseColors, ringSize: Dp) {
+private fun animatedPhaseColors(target: PhaseColors, reduceMotion: Boolean): PhaseColors {
+    val spec = if (reduceMotion) snap<Color>() else tween<Color>(MOTION_PHASE_MS, easing = CalmEasing)
+    return PhaseColors(
+        background = animateColorAsState(target.background, spec, label = "pBg").value,
+        text = animateColorAsState(target.text, spec, label = "pText").value,
+        accent = animateColorAsState(target.accent, spec, label = "pAccent").value,
+        track = animateColorAsState(target.track, spec, label = "pTrack").value,
+        line = animateColorAsState(target.line, spec, label = "pLine").value,
+        pauseBackground = animateColorAsState(target.pauseBackground, spec, label = "pPauseBg").value,
+        pauseText = animateColorAsState(target.pauseText, spec, label = "pPauseText").value,
+    )
+}
+
+@Composable
+private fun Ring(state: WalkKState, p: PhaseColors, ringSize: Dp, ringModifier: Modifier = Modifier) {
     val remainingSec = ((state.phaseRemainingMs.coerceAtLeast(0) + 999) / 1000).toInt()
     val minutes = remainingSec / 60
     val seconds = remainingSec % 60
@@ -298,7 +343,7 @@ private fun Ring(state: WalkKState, p: PhaseColors, ringSize: Dp) {
         state.nextKind == PhaseKind.COOL_DOWN -> stringResource(R.string.walk_then_cool_down)
         else -> stringResource(R.string.walk_last_stretch)
     }
-    Box(Modifier.size(ringSize), contentAlignment = Alignment.Center) {
+    Box(ringModifier.size(ringSize), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(ringSize).clearAndSetSemantics { }) {
             val r = ringSize.toPx() * 118f / 250f
             val centre = Offset(size.width / 2, size.height / 2)

@@ -36,6 +36,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -188,8 +195,28 @@ fun PaywallKContent(
         val ready = play as? PlayState.Ready
         val options = ready?.options ?: fallbackOptions
         var notReadyTapped by remember { mutableStateOf(false) }
-        Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            options.forEach { PlanCard(it, it.plan == selected) { onSelect(it.plan) } }
+        // One gold frame glides to the chosen plan (rows report where they sit).
+        val slots = remember { mutableStateMapOf<ProPlan, IntOffset>() } // y to height
+        val glide = rememberGlide(slots[selected])
+        val density = LocalDensity.current
+        Box(Modifier.padding(top = 4.dp)) {
+            if (glide.placed && slots[selected] != null) {
+                Box(
+                    Modifier.offset { IntOffset(0, glide.start.value.roundToInt()) }
+                        .fillMaxWidth()
+                        .height(with(density) { glide.size.value.toDp() })
+                        .background(c.surface, IwtCorners.card)
+                        .border(1.5.dp, c.gold, IwtCorners.card),
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                options.forEach { option ->
+                    PlanCard(
+                        option, option.plan == selected, framed = glide.placed,
+                        modifier = Modifier.onGloballyPositioned { slots[option.plan] = IntOffset(it.positionInParent().y.roundToInt(), it.size.height) },
+                    ) { onSelect(option.plan) }
+                }
+            }
         }
         val option = options.firstOrNull { it.plan == selected } ?: options.first()
         Box(
@@ -310,7 +337,7 @@ private fun ThemePreviews() {
 }
 
 @Composable
-private fun PlanCard(o: PlanOption, selected: Boolean, onClick: () -> Unit) {
+private fun PlanCard(o: PlanOption, selected: Boolean, framed: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = IwtTheme.colors
     val name = stringResource(when (o.plan) {
         ProPlan.YEARLY -> R.string.pro_plan_yearly
@@ -318,11 +345,13 @@ private fun PlanCard(o: PlanOption, selected: Boolean, onClick: () -> Unit) {
         ProPlan.LIFETIME -> R.string.pro_plan_lifetime
     })
     val desc = stringResource(R.string.pro_plan_desc, name, o.formattedPrice)
-    Box {
+    Box(modifier) {
+        // Once the gliding frame is placed it draws the selected fill and border; the row keeps only its plain outline.
+        val ownFrame = selected && !framed
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                .background(if (selected) c.surface else c.background, IwtCorners.card)
-                .border(if (selected) 1.5.dp else 1.dp, if (selected) c.gold else c.line, IwtCorners.card)
+                .background(if (ownFrame) c.surface else if (selected) Color.Transparent else c.background, IwtCorners.card)
+                .border(if (ownFrame) 1.5.dp else 1.dp, if (ownFrame) c.gold else if (selected) Color.Transparent else c.line, IwtCorners.card)
                 .semantics(mergeDescendants = true) { contentDescription = desc }
                 .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 8.dp),

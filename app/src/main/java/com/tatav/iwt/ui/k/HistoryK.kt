@@ -1,6 +1,21 @@
 package com.tatav.iwt.ui.k
 
 import com.tatav.iwt.ui.theme.iwtSpacing
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -104,6 +119,7 @@ fun HistoryK(
     onOpenPaywall: () -> Unit = {},
 ) {
     val sessions by viewModel.sessions.collectAsState()
+    val loaded by viewModel.loaded.collectAsState()
     val context = LocalContext.current
     val colors = IwtTheme.colors
     LaunchedEffect(Unit) { viewModel.loadHistory() }
@@ -140,9 +156,12 @@ fun HistoryK(
         isPro = isPro,
         onOpenPaywall = onOpenPaywall,
         onShareReport = { shareWeeklyCard(context, colors, weeklyShareData(context, it)) },
+        // Walks already in memory (from an earlier visit) show at once; only a truly empty first read waits.
+        loading = !loaded && sessions.isEmpty(),
     )
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun HistoryKContent(
     walks: List<HistoryWalk>,
@@ -153,8 +172,11 @@ fun HistoryKContent(
     isPro: Boolean = false,
     onOpenPaywall: () -> Unit = {},
     onShareReport: (WeeklyReport.Report) -> Unit = {},
+    /** True until the first read of saved walks is done: a soft placeholder shows instead of the empty screen. */
+    loading: Boolean = false,
 ) {
     val c = IwtTheme.colors
+    val reduceMotion = rememberReduceMotion()
     val today = now.toLocalDate()
     val report = remember(walks, today) {
         WeeklyReport.report(walks.map { WalkLite(it.at.toLocalDate(), it.minutes, it.fastSec) }, WeeklyReport.lastFullWeekStart(today))
@@ -168,69 +190,126 @@ fun HistoryKContent(
     val allDates = remember(walks) { walks.map { it.at.toLocalDate() } }
     val streakNow = remember(dates, today) { currentStreakOf(dates, today) }
 
-    Box(Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding()) {
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 28.dp),
-        ) {
-            item {
-                Row(Modifier.padding(start = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    BackArrow(onBack)
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        stringResource(R.string.history_title),
-                        style = TextStyle(fontFamily = IwtSerif, fontWeight = FontWeight.Medium, fontSize = 26.sp, color = c.ink),
-                        modifier = Modifier.semantics { heading() },
+    // First-open touches: the path line draws itself and the calendar suns appear one after another, once.
+    val listState = rememberLazyListState()
+    val lineFrac = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    var intro by remember { mutableStateOf(!reduceMotion) }
+    LaunchedEffect(loading) {
+        if (!loading && intro) {
+            launch { lineFrac.animateTo(1f, tween(600, easing = CalmEasing)) }
+            delay(900)
+            intro = false
+        }
+    }
+    val gateShown = openGate?.takeIf { it in earned }
+
+    SharedTransitionLayout {
+        val sharedScope = this
+        AnimatedContent(
+            targetState = gateShown,
+            transitionSpec = {
+                val ms = if (reduceMotion) MOTION_REDUCED_MS else MOTION_DOOR_MS
+                fadeIn(tween(ms, easing = CalmEasing)) togetherWith fadeOut(tween(ms, easing = CalmEasing))
+            },
+            label = "historyGate",
+        ) { shownGate ->
+            // The tapped torii flies to the big torii on the Gate screen, and back.
+            val toriiFor: @Composable (Milestone) -> Modifier = { m ->
+                if (reduceMotion) Modifier else with(sharedScope) {
+                    Modifier.sharedBounds(
+                        rememberSharedContentState("torii-${m.name}"), this@AnimatedContent,
+                        enter = fadeIn(tween(MOTION_DOOR_MS)), exit = fadeOut(tween(MOTION_DOOR_MS)),
+                        resizeMode = SharedTransitionScope.ResizeMode.ScaleToBounds(ContentScale.Fit, Alignment.Center),
                     )
                 }
             }
-            if (walks.isNotEmpty()) {
-                item { Box(Modifier.padding(horizontal = IwtDimens.screenPadding, vertical = 12.dp)) { StatsBlock(walks, dates) } }
-                item { Box(Modifier.padding(horizontal = IwtDimens.screenPadding)) { MonthCalendar(YearMonth.from(today), today, dates) } }
-            }
-            item { Box(Modifier.padding(horizontal = IwtDimens.screenPadding, vertical = 14.dp)) { GatePath(earned, progress, onGate = { openGate = it }) } }
-            item(key = "weekly-report") {
-                Box(Modifier.padding(horizontal = IwtDimens.screenPadding).padding(bottom = 12.dp)) {
-                    WeeklyReportSection(report, isPro, onShare = { onShareReport(report) }, onOpenPaywall = onOpenPaywall)
+            if (shownGate != null) {
+                BackHandler { openGate = null }
+                val reached = gateReachedDate(shownGate, allDates) ?: today
+                Box(Modifier.fillMaxSize()) {
+                    GateK(
+                        milestone = shownGate,
+                        walks = walks.size,
+                        streak = streakNow,
+                        date = reached,
+                        toriiModifier = toriiFor(shownGate),
+                        onContinue = { openGate = null },
+                    )
                 }
-            }
-            if (walks.isEmpty()) {
-                item { EmptyState() }
             } else {
-                groups.forEach { (month, items) ->
-                    item(key = "m-$month") {
-                        Text(
-                            month.atDay(1).format(DateTimeFormatter.ofPattern("LLLL yyyy", LocalConfiguration.current.locales[0])),
-                            style = TextStyle(fontFamily = IwtSerif, fontWeight = FontWeight.Medium, fontSize = 18.sp, color = c.ink),
-                            modifier = Modifier.padding(horizontal = IwtDimens.screenPadding).padding(top = 4.dp, bottom = 4.dp)
-                                .semantics { heading() },
-                        )
-                    }
-                    items.forEach { w ->
-                        item(key = "w-${w.id}") {
-                            WalkRow(w, today, onShare = { onShare(w.id) }, onDelete = { pendingDelete = w.id })
+                val gate = rememberLoadGate(loading)
+                val g = Modifier.gatedContent(gate, loading)
+                Box(Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding()) {
+                    LazyColumn(
+                        Modifier.fillMaxSize(),
+                        state = listState,
+                        contentPadding = PaddingValues(bottom = 28.dp),
+                    ) {
+                        item {
+                            Row(Modifier.padding(start = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                BackArrow(onBack)
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    stringResource(R.string.history_title),
+                                    style = TextStyle(fontFamily = IwtSerif, fontWeight = FontWeight.Medium, fontSize = 26.sp, color = c.ink),
+                                    modifier = Modifier.semantics { heading() },
+                                )
+                            }
+                        }
+                        if (walks.isNotEmpty()) {
+                            item { Box(g.padding(horizontal = IwtDimens.screenPadding, vertical = 12.dp)) { StatsBlock(walks, dates, animate = intro) } }
+                            item { Box(g.padding(horizontal = IwtDimens.screenPadding)) { MonthCalendar(YearMonth.from(today), today, dates, intro = intro) } }
+                        }
+                        item {
+                            Box(g.padding(horizontal = IwtDimens.screenPadding, vertical = 14.dp)) {
+                                GatePath(earned, progress, onGate = { openGate = it }, lineFrac = { lineFrac.value }, toriiFor = toriiFor)
+                            }
+                        }
+                        item(key = "weekly-report") {
+                            Box(g.padding(horizontal = IwtDimens.screenPadding).padding(bottom = 12.dp)) {
+                                WeeklyReportSection(report, isPro, onShare = { onShareReport(report) }, onOpenPaywall = onOpenPaywall)
+                            }
+                        }
+                        if (walks.isEmpty()) {
+                            item { Box(g) { EmptyState() } }
+                        } else {
+                            groups.forEach { (month, items) ->
+                                item(key = "m-$month") {
+                                    Text(
+                                        month.atDay(1).format(DateTimeFormatter.ofPattern("LLLL yyyy", LocalConfiguration.current.locales[0])),
+                                        style = TextStyle(fontFamily = IwtSerif, fontWeight = FontWeight.Medium, fontSize = 18.sp, color = c.ink),
+                                        modifier = Modifier.padding(horizontal = IwtDimens.screenPadding).padding(top = 4.dp, bottom = 4.dp)
+                                            .semantics { heading() },
+                                    )
+                                }
+                                items.forEach { w ->
+                                    item(key = "w-${w.id}") {
+                                        WalkRow(w, today, onShare = { onShare(w.id) }, onDelete = { pendingDelete = w.id })
+                                    }
+                                }
+                                item(key = "gap-$month") { Spacer(Modifier.height(8.dp)) }
+                            }
                         }
                     }
-                    item(key = "gap-$month") { Spacer(Modifier.height(8.dp)) }
+                    // Soft placeholder while saved walks load (only if that takes longer than 150 ms), then it fades into the content.
+                    GatePlaceholderLayer(
+                        gate, loading,
+                        Modifier.fillMaxSize().padding(top = 60.dp, start = IwtDimens.screenPadding, end = IwtDimens.screenPadding),
+                    ) {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            PulsePlaceholder(Modifier.fillMaxWidth().height(64.dp))
+                            PulsePlaceholder(Modifier.fillMaxWidth().height(250.dp))
+                            PulsePlaceholder(Modifier.fillMaxWidth().height(96.dp))
+                            PulsePlaceholder(Modifier.fillMaxWidth().height(120.dp))
+                        }
+                    }
                 }
             }
         }
     }
 
     openGate?.let { m ->
-        if (m in earned) {
-            BackHandler { openGate = null }
-            val reached = gateReachedDate(m, allDates) ?: today
-            Box(Modifier.fillMaxSize()) {
-                GateK(
-                    milestone = m,
-                    walks = walks.size,
-                    streak = streakNow,
-                    date = reached,
-                    onContinue = { openGate = null },
-                )
-            }
-        } else {
+        if (m !in earned) {
             LockedGateSheet(m, gateUnlockOf(m, walks.size, streakNow), onDismiss = { openGate = null })
         }
     }
@@ -275,43 +354,55 @@ fun BackArrow(onBack: () -> Unit) {
 }
 
 @Composable
-private fun StatsBlock(walks: List<HistoryWalk>, dates: Set<LocalDate>) {
+private fun StatsBlock(walks: List<HistoryWalk>, dates: Set<LocalDate>, animate: Boolean = false) {
     val c = IwtTheme.colors
-    val (h, m) = hoursAndMinutes(walks.sumOf { it.minutes })
-    val time = when {
-        h == 0 -> stringResource(R.string.history_minutes, m)
-        m == 0 -> stringResource(R.string.history_hours, h)
-        else -> stringResource(R.string.history_hours_minutes, h, m)
+    // The shown numbers count up from 0; the spoken value is always the final one.
+    val realMinutes = walks.sumOf { it.minutes }
+    val realBest = bestStreakOf(dates)
+    val shownWalks = animatedCount(walks.size, enabled = animate)
+    val shownMinutes = animatedCount(realMinutes, enabled = animate)
+    val shownBest = animatedCount(realBest, enabled = animate)
+    @Composable fun timeText(totalMinutes: Int): String {
+        val (hh, mm) = hoursAndMinutes(totalMinutes)
+        return when {
+            hh == 0 -> stringResource(R.string.history_minutes, mm)
+            mm == 0 -> stringResource(R.string.history_hours, hh)
+            else -> stringResource(R.string.history_hours_minutes, hh, mm)
+        }
     }
+    val spokenTime = timeText(realMinutes)
+    val time = timeText(shownMinutes)
     Column {
         Hairline()
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-            Stat(walks.size.toString(), stringResource(R.string.history_stat_walks), Modifier.weight(1f), first = true)
-            Stat(time, stringResource(R.string.history_stat_on_feet), Modifier.weight(1.2f))
-            Stat(bestStreakOf(dates).toString(), stringResource(R.string.history_stat_best_streak), Modifier.weight(1f), valueColor = c.gold)
+            Stat(shownWalks.toString(), stringResource(R.string.history_stat_walks), Modifier.weight(1f), first = true, spoken = walks.size.toString())
+            Stat(time, stringResource(R.string.history_stat_on_feet), Modifier.weight(1.2f), spoken = spokenTime)
+            Stat(shownBest.toString(), stringResource(R.string.history_stat_best_streak), Modifier.weight(1f), valueColor = c.gold, spoken = realBest.toString())
         }
         Hairline()
     }
 }
 
 @Composable
-private fun Stat(value: String, label: String, modifier: Modifier, first: Boolean = false, valueColor: Color = IwtTheme.colors.ink) {
+private fun Stat(value: String, label: String, modifier: Modifier, first: Boolean = false, valueColor: Color = IwtTheme.colors.ink, spoken: String = value) {
     val c = IwtTheme.colors
     Row(modifier.height(IntrinsicSize.Min)) {
         if (!first) Box(Modifier.fillMaxHeight().width(1.dp).background(c.line))
         Column(Modifier.padding(start = if (first) 0.dp else 14.dp)) {
-            Text(value, style = IwtTheme.styles.statNumber.copy(color = valueColor))
+            Text(value, style = IwtTheme.styles.statNumber.copy(color = valueColor), modifier = Modifier.semantics { contentDescription = spoken })
             Text(label.uppercase(), style = TextStyle(fontFamily = IwtSans, fontSize = 12.sp, letterSpacing = iwtSpacing(1.sp), color = c.muted))
         }
     }
 }
 
 @Composable
-private fun MonthCalendar(month: YearMonth, today: LocalDate, dates: Set<LocalDate>) {
+private fun MonthCalendar(month: YearMonth, today: LocalDate, dates: Set<LocalDate>, intro: Boolean = false) {
     val c = IwtTheme.colors
     val locale = LocalConfiguration.current.locales[0]
     val cells = remember(month) { monthCells(month) }
     val walkedDays = dates.count { YearMonth.from(it) == month }
+    // Walked days in order, so the suns can appear one after another (first open only).
+    val walkedOrder = remember(month, dates) { (1..month.lengthOfMonth()).filter { month.atDay(it) in dates } }
     Column {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
             Text(
@@ -333,14 +424,29 @@ private fun MonthCalendar(month: YearMonth, today: LocalDate, dates: Set<LocalDa
                             val walked = date in dates
                             val isToday = date == today
                             val desc = stringResource(if (walked) R.string.history_calendar_day_walked else R.string.history_calendar_day_none, day)
+                            val sun = remember { Animatable(if (intro && walked) 0f else 1f) }
+                            if (walked) {
+                                LaunchedEffect(Unit) {
+                                    if (sun.value < 1f) {
+                                        delay(staggerDelayMs(walkedOrder.indexOf(day), walkedOrder.size).toLong())
+                                        sun.animateTo(1f, tween(MOTION_SHORT_MS + 50, easing = CalmEasing))
+                                    }
+                                }
+                            }
                             Box(
                                 Modifier.size(32.dp)
-                                    .background(if (walked) c.red else Color.Transparent, CircleShape)
                                     .border(if (isToday) 1.5.dp else 0.dp, if (isToday) c.ink else Color.Transparent, CircleShape)
                                     .semantics { contentDescription = desc },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(day.toString(), style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, color = if (walked) c.onRed else c.muted))
+                                if (walked) {
+                                    Box(Modifier.matchParentSize().graphicsLayer {
+                                        alpha = sun.value
+                                        val k = 0.8f + 0.2f * sun.value
+                                        scaleX = k; scaleY = k
+                                    }.background(c.red, CircleShape))
+                                }
+                                Text(day.toString(), style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, color = if (walked) lerp(c.muted, c.onRed, sun.value) else c.muted))
                             }
                         }
                     }
@@ -364,7 +470,10 @@ private fun gateLabelRes(m: Milestone) = when (m) {
 }
 
 @Composable
-private fun GatePath(earned: Set<Milestone>, progress: GateProgress, onGate: (Milestone) -> Unit) {
+private fun GatePath(
+    earned: Set<Milestone>, progress: GateProgress, onGate: (Milestone) -> Unit,
+    lineFrac: () -> Float = { 1f }, toriiFor: @Composable (Milestone) -> Modifier = { Modifier },
+) {
     val c = IwtTheme.colors
     val prefix = Milestone.entries.takeWhile { it in earned }.size
     Column {
@@ -384,7 +493,7 @@ private fun GatePath(earned: Set<Milestone>, progress: GateProgress, onGate: (Mi
                 val span = size.width - 2 * half
                 val y = 40.dp.toPx()
                 drawLine(c.line, Offset(half, y), Offset(half + span, y), strokeWidth = 2.dp.toPx())
-                if (prefix > 0) drawLine(c.red, Offset(half, y), Offset(half + span * (prefix - 1) / 4f, y), strokeWidth = 2.dp.toPx())
+                if (prefix > 0) drawLine(c.red, Offset(half, y), Offset(half + span * (prefix - 1) / 4f * lineFrac(), y), strokeWidth = 2.dp.toPx())
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Milestone.entries.forEach { m ->
@@ -403,7 +512,7 @@ private fun GatePath(earned: Set<Milestone>, progress: GateProgress, onGate: (Mi
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Torii(Modifier.size(52.dp, 44.dp), color = tone)
+                        Torii(toriiFor(m).size(52.dp, 44.dp), color = tone)
                         Text(
                             m.seal,
                             style = TextStyle(fontFamily = IwtSerif, fontSize = 15.sp, color = if (state == GateState.LOCKED) c.muted else tone),

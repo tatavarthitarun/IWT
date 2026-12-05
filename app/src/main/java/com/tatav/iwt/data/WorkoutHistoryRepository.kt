@@ -30,9 +30,17 @@ class WorkoutHistoryViewModel(private val repository: WorkoutHistoryRepository) 
     private val _sessions = MutableStateFlow<List<WorkoutSession>>(emptyList())
     val sessions: StateFlow<List<WorkoutSession>> = _sessions.asStateFlow()
 
+    /** False until the first read of saved walks has finished (History shows a soft placeholder until then). */
+    private val _loaded = MutableStateFlow(false)
+    val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
+
     fun loadHistory() {
         viewModelScope.launch {
-            _sessions.value = repository.getAllSessions()
+            try {
+                _sessions.value = repository.getAllSessions()
+            } finally {
+                _loaded.value = true
+            }
         }
     }
 

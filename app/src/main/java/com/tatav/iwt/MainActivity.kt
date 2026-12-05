@@ -151,6 +151,12 @@ import com.tatav.iwt.ui.theme.IWTTheme
 import com.tatav.iwt.ui.k.FinishK
 import com.tatav.iwt.ui.k.GateK
 import com.tatav.iwt.ui.k.HomeK
+import com.tatav.iwt.ui.k.HomeFlowK
+import com.tatav.iwt.ui.k.ScreenArrival
+import com.tatav.iwt.ui.k.HomeKind
+import com.tatav.iwt.ui.k.homeStageOf
+import com.tatav.iwt.ui.k.rememberNavMotion
+import com.tatav.iwt.ui.k.rememberReduceMotion
 import com.tatav.iwt.ui.k.Milestone
 import com.tatav.iwt.ui.k.WalkK
 import com.tatav.iwt.ui.k.gateIdsToString
@@ -385,9 +391,14 @@ open class IwtActivity : AppCompatActivity() {
                     // Splash is always Washi: it matches the window background, so there is no flash.
                     IWTTheme(themeName = IwtThemeName.WASHI) { SplashK() }
                 } else {
+                    val navMotion = rememberNavMotion(rememberReduceMotion())
                     NavHost(
                         navController = navController,
-                        startDestination = if (onboardingComplete == false) "onboarding" else "home"
+                        startDestination = if (onboardingComplete == false) "onboarding" else "home",
+                        enterTransition = navMotion.enter,
+                        exitTransition = navMotion.exit,
+                        popEnterTransition = navMotion.popEnter,
+                        popExitTransition = navMotion.popExit,
                     ) {
                         composable("onboarding") {
                             LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("onboarding") }
@@ -408,107 +419,123 @@ open class IwtActivity : AppCompatActivity() {
                             val pendingGate by viewModel.pendingGate.collectAsState()
                             val walkStats by viewModel.uiState.collectAsState()
                             val walkSummary by viewModel.walkSummary.collectAsState()
-                            when (engineState.status) {
-                                EngineStatus.RUNNING, EngineStatus.PAUSED -> WalkK(
-                                    viewModel,
-                                    adSlot = { AdBanner(BuildConfig.AD_UNIT_WALK, enabled = showAds) },
-                                )
-                                EngineStatus.FINISHED -> FinishK(viewModel)
-                                EngineStatus.IDLE -> {
-                                    val gate = pendingGate
-                                    if (gate != null) {
-                                        androidx.compose.runtime.key(gate) {
-                                            GateK(
-                                                milestone = gate,
-                                                walks = walkSummary.walkCount,
-                                                streak = walkStats.userStats.dailyStreak,
-                                                onContinue = viewModel::dismissGate,
-                                            )
-                                        }
-                                    } else {
-                                        HomeK(
-                                            viewModel = viewModel,
-                                            onStartWalk = { requestNotificationPermission() },
-                                            onShowHistory = { navController.navigate("history") },
-                                            onShowSettings = { navController.navigate("settings") },
-                                            adSlot = { AdBanner(BuildConfig.AD_UNIT_HOME, enabled = showAds) },
-                                            isPro = isPro,
-                                            onOpenPaywall = { navController.navigate("paywall") },
-                                            onOpenPresets = { navController.navigate("presets") },
-                                            onOpenPlans = { navController.navigate("plans") },
+                            HomeFlowK(homeStageOf(engineState.status, pendingGate)) { stage, motion ->
+                                when (stage.kind) {
+                                    HomeKind.WALK -> WalkK(
+                                        viewModel,
+                                        adSlot = { AdBanner(BuildConfig.AD_UNIT_WALK, enabled = showAds) },
+                                        ringModifier = motion.ring,
+                                    )
+                                    HomeKind.FINISH -> FinishK(viewModel, sunModifier = motion.sun)
+                                    HomeKind.GATE -> stage.gate?.let { gate ->
+                                        GateK(
+                                            milestone = gate,
+                                            walks = walkSummary.walkCount,
+                                            streak = walkStats.userStats.dailyStreak,
+                                            onContinue = viewModel::dismissGate,
                                         )
                                     }
+                                    HomeKind.HOME -> HomeK(
+                                        viewModel = viewModel,
+                                        onStartWalk = { requestNotificationPermission() },
+                                        onShowHistory = { navController.navigate("history") },
+                                        onShowSettings = { navController.navigate("settings") },
+                                        adSlot = { AdBanner(BuildConfig.AD_UNIT_HOME, enabled = showAds) },
+                                        isPro = isPro,
+                                        onOpenPaywall = { navController.navigate("paywall") },
+                                        onOpenPresets = { navController.navigate("presets") },
+                                        onOpenPlans = { navController.navigate("plans") },
+                                        motion = motion,
+                                    )
                                 }
                             }
                         }
                         composable("history") {
-                            LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("history") }
-                            val ctx = LocalContext.current
-                            val repo = remember {
-                                val db = WorkoutDatabaseProvider.getDatabase(ctx)
-                                WorkoutHistoryRepository(db.workoutSessionDao(), db.userSettingsDao())
+                            ScreenArrival(this) {
+                                LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("history") }
+                                val ctx = LocalContext.current
+                                val repo = remember {
+                                    val db = WorkoutDatabaseProvider.getDatabase(ctx)
+                                    WorkoutHistoryRepository(db.workoutSessionDao(), db.userSettingsDao())
+                                }
+                                // Activity-scoped so saved walks stay in memory: History opens with its content, and the
+                                // screen-change slide is visible instead of hidden behind a fresh database read.
+                                val historyViewModel: WorkoutHistoryViewModel =
+                                    viewModel(viewModelStoreOwner = this@IwtActivity, factory = WorkoutHistoryViewModelFactory(repo))
+                                HistoryK(
+                                    viewModel = historyViewModel,
+                                    onBack = { navController.popBackStack() },
+                                    onChanged = viewModel::reloadFromHistory,
+                                    isPro = isPro,
+                                    onOpenPaywall = { navController.navigate("paywall") },
+                                )
                             }
-                            val historyViewModel: WorkoutHistoryViewModel =
-                                viewModel(factory = WorkoutHistoryViewModelFactory(repo))
-                            HistoryK(
-                                viewModel = historyViewModel,
-                                onBack = { navController.popBackStack() },
-                                onChanged = viewModel::reloadFromHistory,
-                                isPro = isPro,
-                                onOpenPaywall = { navController.navigate("paywall") },
-                            )
                         }
                         composable("settings") {
-                            LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("settings") }
-                            val settingsState by viewModel.settings.collectAsState()
-                            SettingsK(
-                                settings = settingsState,
-                                onSettingsChange = viewModel::updateSettings,
-                                onBack = { navController.popBackStack() },
-                                pro = SettingsProState(
-                                    isPro = isPro,
-                                    plan = entitlement.plan,
-                                    canManage = entitlement.isPro && entitlement.plan != ProPlan.LIFETIME,
-                                    pretendPro = pretendPro,
-                                    privacyOptions = privacyOptions,
-                                ),
-                                onOpenPaywall = { navController.navigate("paywall") },
-                                onPretendProChange = pro::setPretendPro,
-                                onPrivacyOptions = { ads.showPrivacyOptions(this@IwtActivity) },
-                                onOpenSounds = { navController.navigate("sounds") },
-                                onOpenPlans = { navController.navigate("plans") },
-                                onOpenPrivacy = { navController.navigate("privacy") },
-                                onOpenTerms = { navController.navigate("terms") },
-                            )
+                            ScreenArrival(this) {
+                                LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("settings") }
+                                val settingsState by viewModel.settings.collectAsState()
+                                SettingsK(
+                                    settings = settingsState,
+                                    onSettingsChange = viewModel::updateSettings,
+                                    onBack = { navController.popBackStack() },
+                                    pro = SettingsProState(
+                                        isPro = isPro,
+                                        plan = entitlement.plan,
+                                        canManage = entitlement.isPro && entitlement.plan != ProPlan.LIFETIME,
+                                        pretendPro = pretendPro,
+                                        privacyOptions = privacyOptions,
+                                    ),
+                                    onOpenPaywall = { navController.navigate("paywall") },
+                                    onPretendProChange = pro::setPretendPro,
+                                    onPrivacyOptions = { ads.showPrivacyOptions(this@IwtActivity) },
+                                    onOpenSounds = { navController.navigate("sounds") },
+                                    onOpenPlans = { navController.navigate("plans") },
+                                    onOpenPrivacy = { navController.navigate("privacy") },
+                                    onOpenTerms = { navController.navigate("terms") },
+                                )
+                            }
                         }
                         composable("sounds") {
-                            LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("sounds") }
-                            val settingsState by viewModel.settings.collectAsState()
-                            SoundsK(
-                                settings = settingsState,
-                                onSettingsChange = viewModel::updateSettings,
-                                onBack = { navController.popBackStack() },
-                            )
+                            ScreenArrival(this) {
+                                LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("sounds") }
+                                val settingsState by viewModel.settings.collectAsState()
+                                SoundsK(
+                                    settings = settingsState,
+                                    onSettingsChange = viewModel::updateSettings,
+                                    onBack = { navController.popBackStack() },
+                                )
+                            }
                         }
                         composable("privacy") {
-                            LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("privacy") }
-                            LegalK(LegalPage.PRIVACY, onBack = { navController.popBackStack() })
+                            ScreenArrival(this) {
+                                LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("privacy") }
+                                LegalK(LegalPage.PRIVACY, onBack = { navController.popBackStack() })
+                            }
                         }
                         composable("terms") {
-                            LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("terms") }
-                            LegalK(LegalPage.TERMS, onBack = { navController.popBackStack() })
+                            ScreenArrival(this) {
+                                LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("terms") }
+                                LegalK(LegalPage.TERMS, onBack = { navController.popBackStack() })
+                            }
                         }
                         composable("presets") {
-                            LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("presets") }
-                            PresetsK(viewModel = viewModel, onBack = { navController.popBackStack() })
+                            ScreenArrival(this) {
+                                LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("presets") }
+                                PresetsK(viewModel = viewModel, onBack = { navController.popBackStack() })
+                            }
                         }
                         composable("plans") {
-                            LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("plans") }
-                            PlansK(viewModel = viewModel, onBack = { navController.popBackStack() })
+                            ScreenArrival(this) {
+                                LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("plans") }
+                                PlansK(viewModel = viewModel, onBack = { navController.popBackStack() })
+                            }
                         }
                         composable("paywall") {
-                            LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("paywall") }
-                            PaywallK(repo = pro, onClose = { navController.popBackStack() })
+                            ScreenArrival(this) {
+                                LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("paywall") }
+                                PaywallK(repo = pro, onClose = { navController.popBackStack() })
+                            }
                         }
                     }
                 }
@@ -682,6 +709,10 @@ class WorkoutViewModel(
 
     private val _walkSummary = MutableStateFlow(WalkSummary())
     val walkSummary: StateFlow<WalkSummary> = _walkSummary.asStateFlow()
+
+    /** False until the first read of saved walks has finished; Home shows a soft placeholder for stats until then. */
+    private val _statsLoaded = MutableStateFlow(false)
+    val statsLoaded: StateFlow<Boolean> = _statsLoaded.asStateFlow()
 
     /** The walk engine state (source of truth for the walk, finish and gate screens). */
     val engineState: StateFlow<EngineState> = engine.state
@@ -978,23 +1009,32 @@ class WorkoutViewModel(
     fun reloadFromHistory() = loadUserStatsFromDatabase()
 
     private fun loadUserStatsFromDatabase() {
+        if (historyRepository == null) _statsLoaded.value = true
         historyRepository?.let { repo ->
             viewModelScope.launch(Dispatchers.IO) {
-                refreshWalkSummary()
-                val sessions = repo.getAllSessions()
-                Log.d("StreakDebug", "Loading user stats from database. Found ${sessions.size} sessions")
-                
-                if (sessions.isNotEmpty()) {
-                    // Calculate user stats from database
-                    sessions.first() // Most recent session
-                    val userStats = calculateUserStatsFromSessions(sessions)
-                    Log.d("StreakDebug", "Loaded user stats: dailyStreak=${userStats.dailyStreak}, lastWorkoutDate=${userStats.lastWorkoutDate}")
-                    _uiState.update { it.copy(userStats = userStats) }
-                } else {
-                    Log.d("StreakDebug", "No sessions found in database")
-                    _uiState.update { it.copy(userStats = UserStats()) }
+                try {
+                    loadUserStatsNow(repo)
+                } finally {
+                    _statsLoaded.value = true
                 }
             }
+        }
+    }
+
+    private suspend fun loadUserStatsNow(repo: WorkoutHistoryRepository) {
+        refreshWalkSummary()
+        val sessions = repo.getAllSessions()
+        Log.d("StreakDebug", "Loading user stats from database. Found ${sessions.size} sessions")
+
+        if (sessions.isNotEmpty()) {
+            // Calculate user stats from database
+            sessions.first() // Most recent session
+            val userStats = calculateUserStatsFromSessions(sessions)
+            Log.d("StreakDebug", "Loaded user stats: dailyStreak=${userStats.dailyStreak}, lastWorkoutDate=${userStats.lastWorkoutDate}")
+            _uiState.update { it.copy(userStats = userStats) }
+        } else {
+            Log.d("StreakDebug", "No sessions found in database")
+            _uiState.update { it.copy(userStats = UserStats()) }
         }
     }
 

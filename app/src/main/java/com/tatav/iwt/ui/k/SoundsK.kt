@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
@@ -104,14 +106,19 @@ fun SoundsK(settings: AppSettings, onSettingsChange: (AppSettings) -> Unit, onBa
     val preview = remember { ClipPreview(context) }
     DisposableEffect(Unit) { onDispose { preview.stop() } }
     val clipLanguage = VoiceClips.languageFor(AppLanguage.effective(context).tag)
-    val previewable = remember(clipLanguage) {
-        WalkVoice.entries.filter { v -> preview.available(v, clipLanguage, PREVIEW_CLIP) }.toSet()
+    // Looking up which voice clips exist reads the app's assets: do it off the main thread; chips show a soft placeholder meanwhile.
+    var previewable by remember(clipLanguage) { mutableStateOf<Set<WalkVoice>?>(null) }
+    LaunchedEffect(clipLanguage) {
+        previewable = withContext(Dispatchers.IO) {
+            WalkVoice.entries.filter { v -> preview.available(v, clipLanguage, PREVIEW_CLIP) }.toSet()
+        }
     }
     SoundsKContent(
         settings = settings,
         onSettingsChange = onSettingsChange,
         onBack = onBack,
-        previewable = previewable,
+        previewable = previewable.orEmpty(),
+        previewLoading = previewable == null,
         onPreviewVoice = { preview.play(it, clipLanguage, PREVIEW_CLIP) },
         voiceMissing = voiceMissing,
         onInstallVoice = { installVoice(context) },
@@ -133,6 +140,8 @@ fun SoundsKContent(
     onSettingsChange: (AppSettings) -> Unit,
     onBack: () -> Unit,
     previewable: Set<WalkVoice> = emptySet(),
+    /** True while the voice clip list is still being read: the voice chips show a soft placeholder. */
+    previewLoading: Boolean = false,
     onPreviewVoice: (WalkVoice) -> Unit = {},
     voiceMissing: Boolean = false,
     onInstallVoice: () -> Unit = {},
@@ -220,17 +229,28 @@ fun SoundsKContent(
                     )
                     when (selected) {
                         SoundSeal.VOICE -> {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                WalkVoice.entries.forEach { option ->
-                                    val name = stringResource(when (option) {
-                                        WalkVoice.PUCK -> R.string.settings_walk_voice_puck
-                                        WalkVoice.SULAFAT -> R.string.settings_walk_voice_sulafat
-                                        WalkVoice.PHONE -> R.string.sounds_chip_phone
-                                    })
-                                    val canHear = option in previewable
-                                    SoundChip(name, selected = settings.walkVoice == option, trailing = if (canHear) "▶" else null) {
-                                        onSettingsChange(settings.copy(walkVoice = option))
-                                        if (canHear) onPreviewVoice(option)
+                            LoadGateBox(
+                                previewLoading,
+                                placeholder = {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        repeat(WalkVoice.entries.size) {
+                                            PulsePlaceholder(Modifier.size(width = 104.dp, height = IwtDimens.minTouch), shape = RoundedCornerShape(10.dp))
+                                        }
+                                    }
+                                },
+                            ) {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    WalkVoice.entries.forEach { option ->
+                                        val name = stringResource(when (option) {
+                                            WalkVoice.PUCK -> R.string.settings_walk_voice_puck
+                                            WalkVoice.SULAFAT -> R.string.settings_walk_voice_sulafat
+                                            WalkVoice.PHONE -> R.string.sounds_chip_phone
+                                        })
+                                        val canHear = option in previewable
+                                        SoundChip(name, selected = settings.walkVoice == option, trailing = if (canHear) "▶" else null) {
+                                            onSettingsChange(settings.copy(walkVoice = option))
+                                            if (canHear) onPreviewVoice(option)
+                                        }
                                     }
                                 }
                             }

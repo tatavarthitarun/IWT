@@ -89,7 +89,7 @@ import com.tatav.iwt.ui.theme.IwtThemeName
  * [walks] is the total saved walks now, [streak] the current days in a row.
  */
 @Composable
-fun GateK(milestone: Milestone, walks: Int, streak: Int = 0, date: java.time.LocalDate = java.time.LocalDate.now(), onContinue: () -> Unit) {
+fun GateK(milestone: Milestone, walks: Int, streak: Int = 0, date: java.time.LocalDate = java.time.LocalDate.now(), toriiModifier: Modifier = Modifier, onContinue: () -> Unit) {
     val c = IwtTheme.colors
     val context = androidx.compose.ui.platform.LocalContext.current
     val reduceMotion = rememberReduceMotion()
@@ -128,7 +128,7 @@ fun GateK(milestone: Milestone, walks: Int, streak: Int = 0, date: java.time.Loc
                     Modifier.offset(x = 110.dp, y = 132.dp + 40.dp * (1f - rise.value)).size(80.dp)
                         .alpha(0.35f * rise.value).background(c.red, CircleShape).clearAndSetSemantics { },
                 )
-                Torii(Modifier.offset(x = 20.dp, y = 30.dp).size(260.dp, 220.dp), color = c.red)
+                Torii(Modifier.offset(x = 20.dp, y = 30.dp).then(toriiModifier).size(260.dp, 220.dp), color = c.red)
                 Canvas(Modifier.align(Alignment.BottomStart).size(300.dp, 60.dp).clearAndSetSemantics { }) {
                     drawLine(c.ink, Offset(0f, 50.dp.toPx()), Offset(size.width, 50.dp.toPx()), strokeWidth = 1.dp.toPx())
                     Milestone.entries.forEachIndexed { i, m ->

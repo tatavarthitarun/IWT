@@ -43,6 +43,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -66,27 +68,33 @@ data class FinishKState(val minutes: Int, val rounds: Int, val streak: Int)
 
 /** Finish (design K) after a completed walk. "Done" returns to Home. */
 @Composable
-fun FinishK(viewModel: WorkoutViewModel) {
+fun FinishK(viewModel: WorkoutViewModel, sunModifier: Modifier = Modifier) {
     val engine by viewModel.engineState.collectAsState()
     val ui by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val colors = IwtTheme.colors
-    val state = FinishKState(
+    val current = FinishKState(
         minutes = engine.totalSec / 60,
         rounds = engine.totalRounds,
         streak = ui.userStats.dailyStreak,
     )
+    // When "Done" is tapped the engine resets at once: keep showing this walk's numbers while the screen leaves.
+    val held = remember { arrayOfNulls<FinishKState>(1) }
+    val live = engine.status == com.tatav.iwt.workout.EngineStatus.FINISHED
+    if (live) held[0] = current
+    val state = if (live) current else held[0] ?: current
     FinishKContent(
         state = state,
         onShare = {
             shareFinishCard(context, colors, ShareCardData(state.minutes, state.rounds, state.streak, java.time.LocalDate.now()))
         },
         onDone = viewModel::resetWorkout,
+        sunModifier = sunModifier,
     )
 }
 
 @Composable
-fun FinishKContent(state: FinishKState, onShare: () -> Unit, onDone: () -> Unit) {
+fun FinishKContent(state: FinishKState, onShare: () -> Unit, onDone: () -> Unit, sunModifier: Modifier = Modifier) {
     val c = IwtTheme.colors
     val reduceMotion = rememberReduceMotion()
     val stamp = remember { Animatable(if (reduceMotion) 1f else 0f) }
@@ -123,7 +131,7 @@ fun FinishKContent(state: FinishKState, onShare: () -> Unit, onDone: () -> Unit)
             Spacer(Modifier.height(22.dp))
             StatsGrid(state)
             Spacer(Modifier.height(14.dp))
-            ShareCard(state)
+            ShareCard(state, sunModifier)
             Spacer(Modifier.height(14.dp))
             Box(
                 Modifier.fillMaxWidth().height(IwtDimens.secondaryButtonHeight).clip(IwtCorners.button)
@@ -146,33 +154,39 @@ private fun StatsGrid(state: FinishKState) {
     Column(Modifier.fillMaxWidth()) {
         Hairline()
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(vertical = 14.dp)) {
-            Cell(state.minutes.toString(), stringResource(R.string.finish_minutes), c.ink, Modifier.weight(1f), first = true)
-            Cell(state.rounds.toString(), stringResource(R.string.finish_rounds), c.ink, Modifier.weight(1f))
-            Cell(state.streak.toString(), stringResource(R.string.finish_streak), c.gold, Modifier.weight(1f))
+            Cell(state.minutes, stringResource(R.string.finish_minutes), c.ink, Modifier.weight(1f), first = true)
+            Cell(state.rounds, stringResource(R.string.finish_rounds), c.ink, Modifier.weight(1f))
+            Cell(state.streak, stringResource(R.string.finish_streak), c.gold, Modifier.weight(1f))
         }
         Hairline()
     }
 }
 
 @Composable
-private fun Cell(value: String, label: String, valueColor: androidx.compose.ui.graphics.Color, modifier: Modifier, first: Boolean = false) {
+private fun Cell(value: Int, label: String, valueColor: androidx.compose.ui.graphics.Color, modifier: Modifier, first: Boolean = false) {
     val c = IwtTheme.colors
     Row(modifier.fillMaxHeight()) {
         if (!first) Box(Modifier.fillMaxHeight().width(1.dp).background(c.line))
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(value, style = TextStyle(fontFamily = IwtSerif, fontSize = 26.sp, color = valueColor))
+            // counts up after the doors have opened; TalkBack reads the real value, not the number mid-count
+            val shown = animatedCount(value, startDelayMs = 450L)
+            Text(
+                shown.toString(),
+                style = TextStyle(fontFamily = IwtSerif, fontSize = 26.sp, color = valueColor),
+                modifier = Modifier.semantics { contentDescription = value.toString() },
+            )
             Text(label.uppercase(), style = TextStyle(fontFamily = IwtSans, fontSize = 12.sp, letterSpacing = iwtSpacing(1.sp), color = c.muted, textAlign = TextAlign.Center))
         }
     }
 }
 
 @Composable
-private fun ShareCard(state: FinishKState) {
+private fun ShareCard(state: FinishKState, sunModifier: Modifier = Modifier) {
     val c = IwtTheme.colors
     Box(
         Modifier.fillMaxWidth().height(170.dp).clip(IwtCorners.card).background(c.surface).border(1.dp, c.line, IwtCorners.card),
     ) {
-        Box(Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 36.dp).size(56.dp).background(c.red, androidx.compose.foundation.shape.CircleShape))
+        Box(Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 36.dp).then(sunModifier).size(56.dp).background(c.red, androidx.compose.foundation.shape.CircleShape))
         Box(Modifier.align(Alignment.BottomEnd).size(280.dp, 60.dp).background(c.surface))
         FujiLine(Modifier.align(Alignment.BottomEnd).offset(x = 10.dp, y = (-24).dp).size(260.dp, 62.dp), color = c.ink)
         Text(
