@@ -27,6 +27,11 @@
     <string name="splash_subtitle">日本式ウォーキングタイマー</string>
     <string name="splash_ippo">一歩ずつ · ippo zutsu</string>
     <string name="onb_skip">スキップ</string>
+    <string name="onb_language_label">言語</string>
+    <string name="lang_name_english">英語</string>
+    <string name="lang_name_hindi">ヒンディー語</string>
+    <string name="lang_name_telugu">テルグ語</string>
+    <string name="lang_name_japanese">日本語</string>
     <string name="onb_next">次へ</string>
     <string name="onb_start_walking">歩き始める</string>
     <string name="onb_title">日本式ウォーキングを、かんたんに</string>

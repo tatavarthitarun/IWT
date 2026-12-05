@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -75,7 +77,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Onboarding, design K, two pages: "Japanese walking, made simple" and "You will hear and feel when to switch".
- * Skip and "Start walking" both call [onFinish]. (Language selector and daily reminder arrive in later milestones.)
+ * Skip and "Start walking" both call [onFinish]. (Page 1 has the language chips; the daily reminder arrives in a later milestone.)
  */
 @Composable
 fun OnboardingK(onFinish: () -> Unit, modifier: Modifier = Modifier) {
@@ -101,7 +103,10 @@ fun OnboardingK(onFinish: () -> Unit, modifier: Modifier = Modifier) {
         }
 
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 6.dp)) {
-            if (page == 0) IntroPage() else CuesPage()
+            if (page == 0) {
+                LanguageChips(Modifier.padding(top = 10.dp, bottom = 14.dp))
+                IntroPage()
+            } else CuesPage()
         }
 
         Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
@@ -112,6 +117,64 @@ fun OnboardingK(onFinish: () -> Unit, modifier: Modifier = Modifier) {
             WideButton(stringResource(R.string.onb_next), c.cta, c.onCta, 58.dp) { page = 1 }
         } else {
             WideButton(stringResource(R.string.onb_start_walking), c.red, c.onRed, 58.dp, onClick = onFinish)
+        }
+    }
+}
+
+/**
+ * "Language" label and four pill chips (English, हिन्दी, తెలుగు, 日本語). The chip for the phone's language starts
+ * selected (English when we do not translate it). Tapping one uses the same switch as Settings: the app restarts
+ * its screen in that language, and onboarding keeps its page because that state is saved.
+ */
+@Composable
+private fun LanguageChips(modifier: Modifier = Modifier) {
+    val c = IwtTheme.colors
+    val context = LocalContext.current
+    val inPreview = LocalInspectionMode.current
+    val current = if (inPreview) AppLanguage.ENGLISH else AppLanguage.onboardingChoice(
+        AppLanguage.selected(),
+        android.content.res.Resources.getSystem().configuration.locales[0]?.language,
+    )
+    Column(modifier.fillMaxWidth()) {
+        Text(
+            stringResource(R.string.onb_language_label),
+            style = TextStyle(fontFamily = IwtSans, fontSize = 13.sp, letterSpacing = iwtSpacing(1.sp), color = c.muted),
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+        Row(
+            Modifier.fillMaxWidth().selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            AppLanguage.choices.forEach { option ->
+                val selected = option == current
+                val nameRes = when (option) {
+                    AppLanguage.ENGLISH -> R.string.lang_name_english
+                    AppLanguage.HINDI -> R.string.lang_name_hindi
+                    AppLanguage.TELUGU -> R.string.lang_name_telugu
+                    else -> R.string.lang_name_japanese
+                }
+                val desc = stringResource(R.string.a11y_language_option, stringResource(nameRes))
+                Box(
+                    Modifier.weight(1f).heightIn(min = 44.dp).clip(CircleShape)
+                        .background(if (selected) c.ink else Color.Transparent)
+                        .border(1.dp, if (selected) c.ink else c.line, CircleShape)
+                        .semantics { contentDescription = desc }
+                        .selectable(selected = selected, role = Role.RadioButton) {
+                            if (!selected) AppLanguage.select(context, option)
+                        }
+                        .padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        option.nativeName.orEmpty(),
+                        maxLines = 1,
+                        style = TextStyle(
+                            fontFamily = IwtSans, fontSize = 15.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selected) c.background else c.ink,
+                        ),
+                    )
+                }
+            }
         }
     }
 }

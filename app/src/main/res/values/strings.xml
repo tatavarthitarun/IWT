@@ -31,6 +31,11 @@
     <string name="splash_ippo">ippo zutsu · step by step</string>
 
     <string name="onb_skip">Skip</string>
+    <string name="onb_language_label">Language</string>
+    <string name="lang_name_english">English</string>
+    <string name="lang_name_hindi">Hindi</string>
+    <string name="lang_name_telugu">Telugu</string>
+    <string name="lang_name_japanese">Japanese</string>
     <string name="onb_next">Next</string>
     <string name="onb_start_walking">Start walking</string>
     <string name="onb_title">Japanese walking, made simple</string>

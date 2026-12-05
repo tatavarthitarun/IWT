@@ -153,6 +153,7 @@ import com.tatav.iwt.ui.k.GateK
 import com.tatav.iwt.ui.k.HomeK
 import com.tatav.iwt.ui.k.HomeFlowK
 import com.tatav.iwt.ui.k.ScreenArrival
+import com.tatav.iwt.ui.k.ScreenPrewarm
 import com.tatav.iwt.ui.k.HomeKind
 import com.tatav.iwt.ui.k.homeStageOf
 import com.tatav.iwt.ui.k.rememberNavMotion
@@ -323,9 +324,10 @@ open class IwtActivity : AppCompatActivity() {
             )
             viewModelRef = viewModel
 
-            var onboardingComplete by remember { mutableStateOf<Boolean?>(null) }
+            // Saveable: picking a language on onboarding restarts the Activity, and the splash must not flash back.
+            var onboardingComplete by rememberSaveable { mutableStateOf<Boolean?>(null) }
             LaunchedEffect(Unit) {
-                onboardingComplete = isOnboardingComplete(context)
+                if (onboardingComplete == null) onboardingComplete = isOnboardingComplete(context)
             }
 
             // Get settings for theme
@@ -419,7 +421,9 @@ open class IwtActivity : AppCompatActivity() {
                             val pendingGate by viewModel.pendingGate.collectAsState()
                             val walkStats by viewModel.uiState.collectAsState()
                             val walkSummary by viewModel.walkSummary.collectAsState()
-                            HomeFlowK(homeStageOf(engineState.status, pendingGate)) { stage, motion ->
+                            val homeStage = homeStageOf(engineState.status, pendingGate)
+                            Box(Modifier.fillMaxSize()) {
+                            HomeFlowK(homeStage) { stage, motion ->
                                 when (stage.kind) {
                                     HomeKind.WALK -> WalkK(
                                         viewModel,
@@ -449,9 +453,12 @@ open class IwtActivity : AppCompatActivity() {
                                     )
                                 }
                             }
+                            // Warm the other screens while Home sits idle, so their first visit animates cleanly.
+                            ScreenPrewarm(settings, enabled = homeStage.kind == HomeKind.HOME)
+                            }
                         }
                         composable("history") {
-                            ScreenArrival(this) {
+                            ScreenArrival("history", this) {
                                 LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("history") }
                                 val ctx = LocalContext.current
                                 val repo = remember {
@@ -474,7 +481,7 @@ open class IwtActivity : AppCompatActivity() {
                             }
                         }
                         composable("settings") {
-                            ScreenArrival(this) {
+                            ScreenArrival("settings", this) {
                                 LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("settings") }
                                 val settingsState by viewModel.settings.collectAsState()
                                 val tourContext = LocalContext.current
@@ -507,7 +514,7 @@ open class IwtActivity : AppCompatActivity() {
                             }
                         }
                         composable("sounds") {
-                            ScreenArrival(this) {
+                            ScreenArrival("sounds", this) {
                                 LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("sounds") }
                                 val settingsState by viewModel.settings.collectAsState()
                                 SoundsK(
@@ -518,31 +525,31 @@ open class IwtActivity : AppCompatActivity() {
                             }
                         }
                         composable("privacy") {
-                            ScreenArrival(this) {
+                            ScreenArrival("privacy", this) {
                                 LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("privacy") }
                                 LegalK(LegalPage.PRIVACY, onBack = { navController.popBackStack() })
                             }
                         }
                         composable("terms") {
-                            ScreenArrival(this) {
+                            ScreenArrival("terms", this) {
                                 LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("terms") }
                                 LegalK(LegalPage.TERMS, onBack = { navController.popBackStack() })
                             }
                         }
                         composable("presets") {
-                            ScreenArrival(this) {
+                            ScreenArrival("presets", this) {
                                 LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("presets") }
                                 PresetsK(viewModel = viewModel, onBack = { navController.popBackStack() })
                             }
                         }
                         composable("plans") {
-                            ScreenArrival(this) {
+                            ScreenArrival("plans", this) {
                                 LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("plans") }
                                 PlansK(viewModel = viewModel, onBack = { navController.popBackStack() })
                             }
                         }
                         composable("paywall") {
-                            ScreenArrival(this) {
+                            ScreenArrival("paywall", this) {
                                 LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("paywall") }
                                 PaywallK(repo = pro, onClose = { navController.popBackStack() })
                             }

@@ -6,6 +6,7 @@
     <string name="a11y_history">చరిత్ర</string>
     <string name="a11y_information">సమాచారం</string>
     <string name="a11y_skip_onboarding">పరిచయం వదిలేయండి</string>
+    <string name="a11y_language_option">భాష: %1$s</string>
     <string name="a11y_button_start">మొదలుపెట్టండి</string>
     <string name="a11y_button_pause">ఆపండి</string>
     <string name="a11y_button_resume">కొనసాగించండి</string>

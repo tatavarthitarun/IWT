@@ -10,6 +10,7 @@
     <string name="a11y_history">History</string>
     <string name="a11y_information">Information</string>
     <string name="a11y_skip_onboarding">Skip onboarding</string>
+    <string name="a11y_language_option">Language: %1$s</string>
 
     <!-- Workout controls -->
     <string name="a11y_button_start">Start</string>

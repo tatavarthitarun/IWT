@@ -149,12 +149,14 @@ fun rememberGlide(target: IntOffset?, reduceMotion: Boolean = rememberReduceMoti
  * NavHost transition clock keeps running through that frame, so the slide and fade are over before anything is seen.
  * So the NavHost animates a cheap empty page (the theme background) and the real content is composed only once that
  * transition has settled, then fades and slides in by itself, with its clock started after the heavy frame.
- * Reduce motion: no deferral, the content is shown at once under the NavHost's plain short fade.
+ * Only a fallback now: screens warmed by [ScreenPrewarm] (and reduce motion) skip the deferral and show at once
+ * under the NavHost's own transition, so there is no empty page between Home and the new screen.
  */
 @Composable
-fun ScreenArrival(scope: AnimatedVisibilityScope, content: @Composable () -> Unit) {
+fun ScreenArrival(route: String, scope: AnimatedVisibilityScope, content: @Composable () -> Unit) {
     val reduceMotion = rememberReduceMotion()
-    if (reduceMotion) {
+    // Pre-warmed screens (see ScreenPrewarm) compose fast, so they animate with the NavHost as normal.
+    if (reduceMotion || ScreenWarmth.isWarm(route)) {
         content()
         return
     }

@@ -6,6 +6,7 @@
     <string name="a11y_history">इतिहास</string>
     <string name="a11y_information">जानकारी</string>
     <string name="a11y_skip_onboarding">परिचय छोड़ें</string>
+    <string name="a11y_language_option">भाषा: %1$s</string>
     <string name="a11y_button_start">शुरू करें</string>
     <string name="a11y_button_pause">रोकें</string>
     <string name="a11y_button_resume">जारी रखें</string>

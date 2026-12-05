@@ -27,6 +27,11 @@
     <string name="splash_subtitle">జపనీస్ నడక టైమర్</string>
     <string name="splash_ippo">అడుగు అడుగుగా</string>
     <string name="onb_skip">వదిలేయండి</string>
+    <string name="onb_language_label">భాష</string>
+    <string name="lang_name_english">ఆంగ్లం</string>
+    <string name="lang_name_hindi">హిందీ</string>
+    <string name="lang_name_telugu">తెలుగు</string>
+    <string name="lang_name_japanese">జపనీస్</string>
     <string name="onb_next">తర్వాత</string>
     <string name="onb_start_walking">నడవడం మొదలుపెట్టండి</string>
     <string name="onb_title">జపనీస్ నడక, సులభంగా</string>

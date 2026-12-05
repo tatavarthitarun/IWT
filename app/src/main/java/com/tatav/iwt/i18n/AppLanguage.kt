@@ -28,6 +28,19 @@ enum class AppLanguage(val tag: String, val nativeName: String?) {
             return entries.firstOrNull { it != SYSTEM && it.tag == lang } ?: SYSTEM
         }
 
+        /** The four real languages, in the order the onboarding chips show them (everything except SYSTEM). */
+        val choices: List<AppLanguage> get() = entries.filter { it != SYSTEM }
+
+        /**
+         * Which language chip is selected on onboarding page 1. A language picked in the app wins; with none picked
+         * (SYSTEM, "follow the phone") the phone's language if we translate it, else English. Pure, so it is unit-tested.
+         */
+        fun onboardingChoice(selected: AppLanguage, deviceTag: String?): AppLanguage {
+            if (selected != SYSTEM) return selected
+            val device = fromTag(deviceTag)
+            return if (device == SYSTEM) ENGLISH else device
+        }
+
         /** The language picked in Settings (SYSTEM when none). */
         fun selected(): AppLanguage {
             val list = AppCompatDelegate.getApplicationLocales()

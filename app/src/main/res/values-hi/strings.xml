@@ -27,6 +27,11 @@
     <string name="splash_subtitle">जापानी पैदल चाल टाइमर</string>
     <string name="splash_ippo">एक-एक कदम</string>
     <string name="onb_skip">छोड़ें</string>
+    <string name="onb_language_label">भाषा</string>
+    <string name="lang_name_english">अंग्रेज़ी</string>
+    <string name="lang_name_hindi">हिन्दी</string>
+    <string name="lang_name_telugu">तेलुगु</string>
+    <string name="lang_name_japanese">जापानी</string>
     <string name="onb_next">आगे</string>
     <string name="onb_start_walking">चलना शुरू करें</string>
     <string name="onb_title">जापानी तरीके से चलना, आसान</string>

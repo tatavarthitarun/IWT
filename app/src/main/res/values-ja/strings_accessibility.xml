@@ -6,6 +6,7 @@
     <string name="a11y_history">履歴</string>
     <string name="a11y_information">情報</string>
     <string name="a11y_skip_onboarding">説明をスキップ</string>
+    <string name="a11y_language_option">言語: %1$s</string>
     <string name="a11y_button_start">開始</string>
     <string name="a11y_button_pause">一時停止</string>
     <string name="a11y_button_resume">再開</string>
