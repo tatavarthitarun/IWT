@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">IWT - Interval Walking Training</string>
+    <string name="app_name">IWT Walking</string>
 
     <!-- Walk cues (spoken + notification). -->
     <string name="cue_started">Walk started. %1$s.</string>

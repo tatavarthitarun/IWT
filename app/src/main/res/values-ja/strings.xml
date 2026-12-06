@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">IWT - インターバル速歩</string>
+    <string name="app_name">IWT Walking</string>
     <string name="cue_started">ウォーキングを始めます。%1$s。</string>
     <string name="cue_warm_up">準備運動を始めましょう</string>
     <string name="cue_slow">ゆっくり歩きましょう</string>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">IWT - Interval Walking Training</string>
+    <string name="app_name">IWT Walking</string>
     <string name="cue_started">నడక మొదలైంది. %1$s.</string>
     <string name="cue_warm_up">వార్మప్ మొదలుపెట్టండి</string>
     <string name="cue_slow">ఇప్పుడు నెమ్మదిగా నడవండి</string>
