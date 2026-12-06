@@ -28,7 +28,7 @@ android {
         applicationId = "com.tatav.iwt"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
+        versionCode = 8
         versionName = "2026.12.06"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
