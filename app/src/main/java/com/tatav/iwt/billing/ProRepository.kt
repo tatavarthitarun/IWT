@@ -207,7 +207,10 @@ class ProRepository(context: Context) {
                     applyPurchases(list)
                     val now = _entitlement.value
                     when {
-                        now.isPro && !before -> _events.tryEmit(ProEvent.PURCHASED)
+                        now.isPro && !before -> {
+                            _events.tryEmit(ProEvent.PURCHASED)
+                            com.tatav.iwt.growth.IwtAnalytics.event(app, "pro_purchase")
+                        }
                         now.pending -> _events.tryEmit(ProEvent.PENDING)
                     }
                 }

@@ -496,4 +496,15 @@
     <string name="tour_unmute">గైడ్ వాయిస్ ఆన్ చేయండి</string>
     <string name="tour_again">టూర్ మళ్లీ చూపించు</string>
     <string name="tour_step_of">దశ %1$d / %2$d</string>
+
+    <!-- In-app update card (Home) -->
+    <string name="update_title">IWT కొత్త వెర్షన్ వచ్చింది</string>
+    <string name="update_body">సరిదిద్దులు, చిన్న మెరుగుదలలు. ఒక్క నిమిషం పడుతుంది.</string>
+    <string name="update_later">తర్వాత</string>
+    <string name="update_action">అప్‌డేట్ చేయండి</string>
+    <string name="update_downloading">డౌన్‌లోడ్ అవుతోంది…</string>
+    <string name="update_downloading_body">IWT వాడుతూనే ఉండండి, ఇది వెనకాల జరుగుతుంది.</string>
+    <string name="update_ready">ఇన్‌స్టాల్‌కి సిద్ధం</string>
+    <string name="update_ready_body">పూర్తి చేయడానికి IWT ని మళ్ళీ ప్రారంభించండి (2 సెకన్లు).</string>
+    <string name="update_restart">మళ్ళీ ప్రారంభించండి</string>
 </resources>

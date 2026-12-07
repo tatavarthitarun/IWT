@@ -48,6 +48,7 @@ enum class AppLanguage(val tag: String, val nativeName: String?) {
         }
 
         fun select(context: Context, language: AppLanguage) {
+            com.tatav.iwt.growth.IwtAnalytics.event(context, "language_chosen", "language" to language.tag.ifEmpty { "system" })
             context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, language.tag).apply()
             AppCompatDelegate.setApplicationLocales(
                 if (language == SYSTEM) LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(language.tag),

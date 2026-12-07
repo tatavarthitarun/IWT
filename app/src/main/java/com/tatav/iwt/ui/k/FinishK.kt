@@ -53,6 +53,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tatav.iwt.R
 import com.tatav.iwt.WorkoutViewModel
+import com.tatav.iwt.growth.ReviewPrompt
+import com.tatav.iwt.growth.findActivity
+import kotlinx.coroutines.delay
 import com.tatav.iwt.ui.components.FujiLine
 import com.tatav.iwt.ui.theme.IWTTheme
 import com.tatav.iwt.ui.theme.IwtCorners
@@ -83,6 +86,17 @@ fun FinishK(viewModel: WorkoutViewModel, sunModifier: Modifier = Modifier) {
     val live = engine.status == com.tatav.iwt.workout.EngineStatus.FINISHED
     if (live) held[0] = current
     val state = if (live) current else held[0] ?: current
+    // Play's rating card after the 2nd walk (R-A), 1.5 s after the Finish screen settles. Asked once from our side.
+    val summary by viewModel.walkSummary.collectAsState()
+    LaunchedEffect(live, summary.walkCount) {
+        if (live && ReviewPrompt.shouldAsk(summary.walkCount, alreadyAsked = false)) {
+            delay(1500)
+            // Only while the screen is really in front; otherwise wait for the next walk.
+            (context.findActivity() as? androidx.lifecycle.LifecycleOwner)
+                ?.takeIf { it.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) }
+                ?.let { ReviewPrompt.maybeAsk(it as android.app.Activity, summary.walkCount) }
+        }
+    }
     FinishKContent(
         state = state,
         onShare = {

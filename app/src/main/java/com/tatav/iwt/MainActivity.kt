@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -149,6 +150,9 @@ import com.tatav.iwt.ui.theme.StitchSuccess
 import com.tatav.iwt.ui.theme.StitchWarning
 import com.tatav.iwt.ui.theme.IWTTheme
 import com.tatav.iwt.ui.k.FinishK
+import com.tatav.iwt.ui.k.UpdateCardK
+import com.tatav.iwt.growth.InAppUpdates
+import com.tatav.iwt.growth.IwtAnalytics
 import com.tatav.iwt.ui.k.GateK
 import com.tatav.iwt.ui.k.HomeK
 import com.tatav.iwt.ui.k.HomeFlowK
@@ -311,6 +315,7 @@ suspend fun saveSettings(context: Context, settings: AppSettings) {
 
 open class IwtActivity : AppCompatActivity() {
     private lateinit var integrityManager: IntegrityManager
+    private lateinit var updates: InAppUpdates
     private var viewModelRef: WorkoutViewModel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -319,6 +324,7 @@ open class IwtActivity : AppCompatActivity() {
         IwtFontScript.current = IwtFontScript.forLanguage(AppLanguage.effective(this).tag)
 
         integrityManager = IntegrityManager(this)
+        updates = InAppUpdates(this)
         enableEdgeToEdge()
         val iwtApp = application as IwtApplication
         val pro = iwtApp.proRepository
@@ -363,6 +369,17 @@ open class IwtActivity : AppCompatActivity() {
             val canRequestAds by ads.canRequestAds.collectAsState()
             val privacyOptions by ads.privacyOptionsRequired.collectAsState()
             val showAds = proReady && !isPro && canRequestAds
+            val updateUi by updates.ui.collectAsState()
+            val summaryForProps by viewModel.walkSummary.collectAsState()
+
+            // Analytics user properties: coarse and anonymous (no names, no health data).
+            LaunchedEffect(settings.walkVoice, settings.themeName, isPro, proReady, summaryForProps.walkCount) {
+                IwtAnalytics.userProperty(context, "app_language", AppLanguage.effective(context).tag)
+                IwtAnalytics.userProperty(context, "walk_voice", settings.walkVoice.storageKey)
+                IwtAnalytics.userProperty(context, "theme", settings.themeName.storageKey)
+                if (proReady) IwtAnalytics.userProperty(context, "is_pro", isPro.toString())
+                IwtAnalytics.userProperty(context, "walks_total", IwtAnalytics.walksBucket(summaryForProps.walkCount))
+            }
 
             // Tell the walk logic whether Pro lengths are allowed (optimistic until Play has answered).
             LaunchedEffect(isPro, proReady) { viewModel.setProActive(isPro || !proReady) }
@@ -453,7 +470,19 @@ open class IwtActivity : AppCompatActivity() {
                                         onStartWalk = { requestNotificationPermission() },
                                         onShowHistory = { navController.navigate("history") },
                                         onShowSettings = { navController.navigate("settings") },
-                                        adSlot = { AdBanner(BuildConfig.AD_UNIT_HOME, enabled = showAds) },
+                                        adSlot = {
+                                            // Play update card sits in the layout above the banner, so it never covers Start.
+                                            Column {
+                                                UpdateCardK(
+                                                    state = updateUi,
+                                                    onUpdate = updates::update,
+                                                    onLater = updates::later,
+                                                    onRestart = updates::restart,
+                                                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+                                                )
+                                                AdBanner(BuildConfig.AD_UNIT_HOME, enabled = showAds)
+                                            }
+                                        },
                                         isPro = isPro,
                                         onOpenPaywall = { navController.navigate("paywall") },
                                         onOpenPresets = { navController.navigate("presets") },
@@ -559,7 +588,10 @@ open class IwtActivity : AppCompatActivity() {
                         }
                         composable("paywall") {
                             ScreenArrival("paywall", this) {
-                                LaunchedEffect(Unit) { CrashlyticsHelper.setScreen("paywall") }
+                                LaunchedEffect(Unit) {
+                                    CrashlyticsHelper.setScreen("paywall")
+                                    IwtAnalytics.event(context, "paywall_view")
+                                }
                                 PaywallK(repo = pro, onClose = { navController.popBackStack() })
                             }
                         }
@@ -1228,6 +1260,7 @@ class WorkoutViewModel(
         engine.countdownEnabled = s.finalCountdown
         engine.encouragementEnabled = s.encouragement
         engine.start(currentPlan(), currentSetup().durationMin * 60)
+        IwtAnalytics.event(context, "walk_start")
         context?.let { WorkoutNotificationService.ensureRunning(it) }
     }
 
@@ -1396,6 +1429,7 @@ class WorkoutViewModel(
         )
         
         Log.d("WorkoutHistory", "Saving session: duration=${session.durationMinutes}, notes=${session.notes}")
+        IwtAnalytics.event(context, "walk_finished")
         
         historyRepository?.let { repo ->
             viewModelScope.launch(Dispatchers.IO) { 
@@ -1417,6 +1451,7 @@ class WorkoutViewModel(
         
         // Only save if at least 1 minute was completed
         if (elapsedMinutes >= 1) {
+            IwtAnalytics.event(context, "walk_stopped_early")
             // Update streaks for partial workout FIRST
             updateStreaksForPartialWorkout(elapsedMinutes)
             

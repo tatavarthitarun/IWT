@@ -489,4 +489,15 @@
     <string name="tour_unmute">ガイドの音声をオンにする</string>
     <string name="tour_again">ツアーをもう一度見る</string>
     <string name="tour_step_of">%1$d / %2$d ステップ</string>
+
+    <!-- In-app update card (Home) -->
+    <string name="update_title">IWTの新しいバージョンがあります</string>
+    <string name="update_body">不具合の修正と小さな改善。1分ほどで終わります。</string>
+    <string name="update_later">あとで</string>
+    <string name="update_action">アップデート</string>
+    <string name="update_downloading">ダウンロード中…</string>
+    <string name="update_downloading_body">そのままIWTを使えます。裏で進みます。</string>
+    <string name="update_ready">インストールの準備ができました</string>
+    <string name="update_ready_body">IWTを再起動すると完了します（2秒）。</string>
+    <string name="update_restart">再起動</string>
 </resources>

@@ -2,7 +2,8 @@ package com.tatav.iwt.data
 
 import androidx.room.*
 import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 
 @Entity(tableName = "workout_sessions")
 data class WorkoutSession(
@@ -49,9 +50,26 @@ class Converters {
     fun fromIntervals(intervals: List<WorkoutInterval>): String =
         Gson().toJson(intervals)
 
+    /**
+     * Reads intervals without trusting field names. Walks saved by 2.1.0 (minified without keep
+     * rules) have scrambled keys like {"a":"Fast","b":180}; plain Gson left `type` null there and
+     * crashed WeeklyReport. Take the named field if present, else the first string / first number.
+     */
     @TypeConverter
-    fun toIntervals(data: String): List<WorkoutInterval> =
-        Gson().fromJson(data, object : TypeToken<List<WorkoutInterval>>() {}.type)
+    fun toIntervals(data: String): List<WorkoutInterval> {
+        val arr = runCatching { JsonParser.parseString(data).asJsonArray }.getOrNull() ?: return emptyList()
+        return arr.mapNotNull { el ->
+            val o = el as? JsonObject ?: return@mapNotNull null
+            val type = o.get("type")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+                ?: o.entrySet().firstOrNull { it.value.isJsonPrimitive && it.value.asJsonPrimitive.isString }?.value?.asString
+                ?: return@mapNotNull null
+            val named = o.get("durationSeconds")?.takeIf { it.isJsonPrimitive }?.asJsonPrimitive
+            val secs = named?.let { if (it.isNumber) it.asInt else it.asString.trim().toIntOrNull() }
+                ?: o.entrySet().firstOrNull { it.value.isJsonPrimitive && it.value.asJsonPrimitive.isNumber }?.value?.asInt
+                ?: 0
+            WorkoutInterval(type, secs.coerceAtLeast(0))
+        }
+    }
 
     @TypeConverter
     fun fromStreakInfo(streakInfo: StreakInfo?): String? =
@@ -59,7 +77,7 @@ class Converters {
 
     @TypeConverter
     fun toStreakInfo(data: String?): StreakInfo? =
-        data?.let { Gson().fromJson(it, StreakInfo::class.java) }
+        data?.let { runCatching { Gson().fromJson(it, StreakInfo::class.java) }.getOrNull() }
     
     @TypeConverter
     fun fromNullableBoolean(value: Boolean?): Int {

@@ -140,5 +140,6 @@ private fun drawToriiShape(cv: Canvas, paint: Paint) {
 }
 
 fun shareGateCard(context: Context, colors: IwtColors, milestone: Milestone, date: LocalDate = LocalDate.now()) {
+    com.tatav.iwt.growth.IwtAnalytics.event(context, "share_walk", "card" to "gate")
     shareBitmapPng(context, "iwt_gate_share.png", "GateShare") { renderGateShareCard(context, colors, milestone, date) }
 }

@@ -114,6 +114,7 @@ fun renderShareCard(context: Context, c: IwtColors, data: ShareCardData): Bitmap
 
 /** Renders the card, writes it to the cache (FileProvider path "shared_images") and opens the share sheet. */
 fun shareFinishCard(context: Context, colors: IwtColors, data: ShareCardData) {
+    com.tatav.iwt.growth.IwtAnalytics.event(context, "share_walk", "card" to "finish")
     shareBitmapPng(context, "iwt_walk_share.png", "FinishShare") { renderShareCard(context, colors, data) }
 }
 

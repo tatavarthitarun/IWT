@@ -28,8 +28,8 @@ android {
         applicationId = "com.tatav.iwt"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "2026.12.06"
+        versionCode = 9
+        versionName = "2026.12.07"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -126,12 +126,15 @@ dependencies {
     // Money: Play Billing, AdMob, consent (UMP)
     implementation(libs.play.billing.ktx)
     implementation(libs.play.services.ads)
+    implementation(libs.play.review.ktx)
+    implementation(libs.play.app.update.ktx)
     implementation(libs.ump)
 
     // Testing libraries
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.androidx.ui.test.junit4)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)

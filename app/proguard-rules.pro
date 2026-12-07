@@ -52,3 +52,5 @@
 -keepattributes SourceFile,LineNumberTable
 -keep public class com.google.firebase.crashlytics.** { *; }
 -dontwarn com.google.firebase.crashlytics.**
+# Play review/app-update ktx reference a compile-time-only annotation from play-services-basement.
+-dontwarn com.google.android.gms.common.annotation.NoNullnessRewrite
