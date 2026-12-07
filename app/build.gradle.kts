@@ -28,8 +28,8 @@ android {
         applicationId = "com.tatav.iwt"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "2026.12.07"
+        versionCode = 10
+        versionName = "2026.12.08"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -77,6 +77,15 @@ android {
                 optIn.add("kotlin.RequiresOptIn")
                 jvmTarget.set(JvmTarget.JVM_17)
             }
+        }
+    }
+
+    // The in-app language picker (onboarding + Settings) needs every translation on the device.
+    // With Play language splits, a non-device language arrives minutes later on Android 13+ and
+    // never on Android 12 and older, so Telugu/Japanese showed English text.
+    bundle {
+        language {
+            enableSplit = false
         }
     }
 
