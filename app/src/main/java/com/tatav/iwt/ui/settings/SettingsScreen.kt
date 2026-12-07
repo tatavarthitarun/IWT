@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -239,7 +240,8 @@ fun SettingsScreen(
                         ) {
                             Checkbox(
                                 checked = includeWarmUp,
-                                onCheckedChange = { includeWarmUp = it }
+                                onCheckedChange = { includeWarmUp = it },
+                                modifier = Modifier.testTag("settings_warmup_checkbox")
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
@@ -261,7 +263,8 @@ fun SettingsScreen(
                         ) {
                             Checkbox(
                                 checked = includeCoolDown,
-                                onCheckedChange = { includeCoolDown = it }
+                                onCheckedChange = { includeCoolDown = it },
+                                modifier = Modifier.testTag("settings_cooldown_checkbox")
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
@@ -299,7 +302,8 @@ fun SettingsScreen(
                         ) {
                             Checkbox(
                                 checked = voiceEnabled,
-                                onCheckedChange = { voiceEnabled = it }
+                                onCheckedChange = { voiceEnabled = it },
+                                modifier = Modifier.testTag("settings_voice_checkbox")
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
@@ -321,7 +325,8 @@ fun SettingsScreen(
                         ) {
                             Checkbox(
                                 checked = hapticEnabled,
-                                onCheckedChange = { hapticEnabled = it }
+                                onCheckedChange = { hapticEnabled = it },
+                                modifier = Modifier.testTag("settings_haptic_checkbox")
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {

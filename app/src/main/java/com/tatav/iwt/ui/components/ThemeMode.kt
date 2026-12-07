@@ -22,6 +22,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 enum class ThemeMode {
@@ -39,6 +42,8 @@ fun ThemeModeButton(mode: ThemeMode, currentMode: ThemeMode, onClick: () -> Unit
     Surface(
         modifier = Modifier
             .minimumInteractiveComponentSize()
+            .testTag("theme_${mode.name.lowercase()}")
+            .semantics { selected = isSelected }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
